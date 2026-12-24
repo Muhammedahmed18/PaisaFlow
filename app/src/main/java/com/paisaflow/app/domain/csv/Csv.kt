@@ -4,10 +4,15 @@ package com.paisaflow.app.domain.csv
 class MalformedCsvException : IllegalArgumentException("A quoted cell is never closed")
 
 /**
- * Reads comma-separated text (RFC 4180): cells may be quoted, and a quoted cell may hold commas,
+ * Reads delimited text in the manner of RFC 4180: cells may be quoted, and a quoted cell may hold commas,
  * line breaks and doubled quotes. A leading byte order mark is ignored.
  */
-fun parseCsv(text: String): List<List<String>> {
+fun parseCsv(
+    text: String,
+    delimiter: Char = ',',
+    /** Stops after this many rows. */
+    maxRows: Int = Int.MAX_VALUE,
+): List<List<String>> {
     val rows = mutableListOf<List<String>>()
     var row = mutableListOf<String>()
     val cell = StringBuilder()
@@ -25,7 +30,7 @@ fun parseCsv(text: String): List<List<String>> {
         row = mutableListOf()
     }
 
-    while (index < text.length) {
+    while (index < text.length && rows.size < maxRows) {
         val char = text[index]
         when {
             quoted && char == '"' && text.getOrNull(index + 1) == '"' -> {
@@ -35,7 +40,7 @@ fun parseCsv(text: String): List<List<String>> {
             quoted && char == '"' -> quoted = false
             quoted -> cell.append(char)
             char == '"' && cell.isEmpty() -> quoted = true
-            char == ',' -> endCell()
+            char == delimiter -> endCell()
             char == '\r' || char == '\n' -> {
                 if (char == '\r' && text.getOrNull(index + 1) == '\n') index++
                 endRow()
@@ -44,6 +49,7 @@ fun parseCsv(text: String): List<List<String>> {
         }
         index++
     }
+    if (rows.size >= maxRows) return rows
     if (quoted) throw MalformedCsvException()
     if (cell.isNotEmpty() || row.isNotEmpty()) endRow()
     return rows

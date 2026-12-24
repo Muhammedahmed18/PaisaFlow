@@ -104,6 +104,7 @@ Users must be able to:
 
 - The user can export opening balances, income, expenses and transfers to a CSV file, and import a file in the same format.
 - The app also imports a TrackWallet export (added 2026-12-24): a subcategory becomes the category, the two rows of a transfer become one transfer, and the preview is shown first as for any import.
+- The app imports other apps' CSV files (added 2026-12-24): it guesses the separator, encoding, header line, date and number formats, and the user confirms what each column holds. Rows that cannot be read are listed, and the user may choose to skip them; the save is all or nothing. Excel and PDF files are not read, and nothing is converted between currencies.
 - Import shows a preview first, skips entries already present, and applies everything or nothing.
 - Files are chosen with the Android file picker. No permission or internet access is needed.
 - CSV is for moving entries and using spreadsheets. It is not a full backup; JSON backup and restore stays later scope.

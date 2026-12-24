@@ -16,7 +16,7 @@ const val MAX_CSV_ROWS = 100_000
 private val COLUMNS = listOf(
     "type", "date", "time", "amount", "currency", "account", "to_account", "category", "note", "left_out",
 )
-private val REQUIRED = listOf("type", "date", "amount", "account")
+internal val REQUIRED_LEDGER_COLUMNS = listOf("type", "date", "amount", "account")
 
 enum class CsvRowType { OPENING, INCOME, EXPENSE, TRANSFER }
 
@@ -57,6 +57,9 @@ enum class CsvRowError {
 
     /** TrackWallet files only: a transfer row without its other half. */
     TRANSFER_PAIR,
+
+    /** Other apps' files only: the row is in another currency. */
+    CURRENCY,
 }
 
 /** [number] counts from 1 at the header, as a spreadsheet numbers its rows. */
@@ -68,7 +71,6 @@ sealed interface CsvFileError {
     data object TooLarge : CsvFileError
     data object NotCsv : CsvFileError
     data object Empty : CsvFileError
-    data class MissingColumns(val columns: List<String>) : CsvFileError
     data class WrongCurrency(val found: String) : CsvFileError
 }
 
@@ -79,7 +81,12 @@ sealed interface CsvReadResult {
         val badRows: List<CsvBadRow>,
         /** The file is another app's export, converted as it was read. */
         val fromTrackWallet: Boolean = false,
+        /** Rows whose note or a name was cut to the app's limit. */
+        val shortened: Int = 0,
     ) : CsvReadResult
+
+    /** Another app's file, waiting for the user to confirm what its columns hold. */
+    data class NeedsColumns(val table: CsvTable, val suggested: ImportMapping) : CsvReadResult
 }
 
 /** Matches names the way the database does: ASCII letters ignore case. */
@@ -113,20 +120,13 @@ fun writeLedgerCsv(rows: List<CsvRow>, currency: Currency): String = buildString
 private fun plainAmount(paisa: Long): String =
     java.math.BigDecimal.valueOf(paisa, 2).toPlainString()
 
-/** [today] is the latest date an entry may have. */
-fun readLedgerCsv(text: String, currency: Currency, today: LocalDate): CsvReadResult {
-    val lines = try {
-        parseCsv(text)
-    } catch (e: MalformedCsvException) {
-        return failed(CsvFileError.NotCsv)
-    }
-    if (lines.isEmpty()) return failed(CsvFileError.Empty)
-
-    val header = lines.first().map { it.trim().lowercase() }
-    if (isTrackWallet(header)) return readTrackWalletCsv(lines, header, currency, today)
-    val missing = REQUIRED.filter { it !in header }
-    if (missing.isNotEmpty()) return failed(CsvFileError.MissingColumns(missing))
-
+/** The rows of a file in this app's own layout. [header] is its first line, in lower case. */
+internal fun readLedgerLines(
+    lines: List<List<String>>,
+    header: List<String>,
+    currency: Currency,
+    today: LocalDate,
+): CsvReadResult {
     val rows = mutableListOf<CsvRow>()
     val bad = mutableListOf<CsvBadRow>()
     val openings = mutableSetOf<String>()

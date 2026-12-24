@@ -19,7 +19,7 @@ import java.time.temporal.ChronoUnit
 private const val NO_CATEGORY = "Other"
 
 internal fun isTrackWallet(header: List<String>): Boolean =
-    "type" !in header && header.containsAll(listOf("date", "transaction", "account", "amount"))
+    "type" !in header && header.containsAll(listOf("date", "transaction", "account", "amount", "amount_pkr"))
 
 private class TransferLeg(
     val number: Int,

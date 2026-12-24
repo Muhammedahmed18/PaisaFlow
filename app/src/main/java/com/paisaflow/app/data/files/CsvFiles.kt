@@ -7,6 +7,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
+import java.nio.charset.Charset
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -51,9 +52,43 @@ class CsvFiles(private val resolver: ContentResolver) {
     }
 }
 
-/** Refuses anything that is not UTF-8, so that no name or note is silently damaged. */
-fun decode(bytes: ByteArray): CsvText = try {
-    CsvText.Read(Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString())
+// The first bytes of spreadsheets and documents people may pick by mistake: xlsx, PDF and xls.
+private val NOT_TEXT = listOf("PK\u0003\u0004", "%PDF", "\u00D0\u00CF\u0011\u00E0")
+
+/**
+ * UTF-8 or UTF-16, and failing those Windows-1252, which older Excel saves. A file that is not text
+ * is refused.
+ */
+fun decode(bytes: ByteArray): CsvText {
+    val start = String(bytes, 0, minOf(bytes.size, 4), Charsets.ISO_8859_1)
+    if (NOT_TEXT.any { start.startsWith(it) }) return CsvText.Failed(CsvFileError.NotCsv)
+    val wide = wideCharset(bytes)
+    val text = if (wide != null) {
+        strictly(bytes, wide)
+    } else if (bytes.any { it == 0.toByte() }) {
+        null
+    } else {
+        strictly(bytes, Charsets.UTF_8) ?: strictly(bytes, Charset.forName("windows-1252"))
+    }
+    return if (text == null) CsvText.Failed(CsvFileError.NotCsv) else CsvText.Read(text.removePrefix("\uFEFF"))
+}
+
+/** UTF-16, told by its byte order mark or by the zero in every other byte. */
+private fun wideCharset(bytes: ByteArray): Charset? {
+    if (bytes.size < 2) return null
+    val first = bytes[0].toInt() and 0xFF
+    val second = bytes[1].toInt() and 0xFF
+    return when {
+        first == 0xFF && second == 0xFE -> Charsets.UTF_16LE
+        first == 0xFE && second == 0xFF -> Charsets.UTF_16BE
+        first != 0 && second == 0 -> Charsets.UTF_16LE
+        first == 0 && second != 0 -> Charsets.UTF_16BE
+        else -> null
+    }
+}
+
+private fun strictly(bytes: ByteArray, charset: Charset): String? = try {
+    charset.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
 } catch (e: CharacterCodingException) {
-    CsvText.Failed(CsvFileError.NotCsv)
+    null
 }

@@ -44,7 +44,7 @@ Track what you earn and spend, see where it goes, and keep every record on your 
 - **History** with search and filters by type, account, category and date.
 - **Insights** that compare income with expenses and break down spending by category for this month, last month or chosen dates.
 - **Categories** you can add, edit, reorder and archive.
-- **CSV export and import**, with a preview and duplicate detection before anything is saved. Also reads TrackWallet exports.
+- **CSV export and import**, with a preview and duplicate detection before anything is saved. Reads CSV files from other apps and banks too: you confirm which column is which.
 - **Appearance:** light, dark and system themes, pure black, and wallpaper colours on Android 12 and later.
 - **Currencies:** PKR by default, or USD, EUR, GBP, AED and SAR. One currency applies to the whole app and amounts are not converted.
 

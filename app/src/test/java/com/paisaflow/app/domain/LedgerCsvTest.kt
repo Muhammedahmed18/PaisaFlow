@@ -8,7 +8,7 @@ import com.paisaflow.app.domain.csv.CsvRowError
 import com.paisaflow.app.domain.csv.CsvRowType
 import com.paisaflow.app.domain.csv.guardText
 import com.paisaflow.app.domain.csv.parseCsv
-import com.paisaflow.app.domain.csv.readLedgerCsv
+import com.paisaflow.app.domain.csv.readCsv
 import com.paisaflow.app.domain.csv.unguardText
 import com.paisaflow.app.domain.csv.writeLedgerCsv
 import com.paisaflow.app.domain.model.Currency
@@ -21,7 +21,7 @@ import org.junit.Test
 class LedgerCsvTest {
     private val today = LocalDate.of(2026, 12, 24)
 
-    private fun read(text: String) = readLedgerCsv(text, Currency.PKR, today)
+    private fun read(text: String) = readCsv(text, Currency.PKR, today)
 
     private fun rows(text: String) = (read(text) as CsvReadResult.Read).rows
 
@@ -104,7 +104,6 @@ class LedgerCsvTest {
         assertEquals(CsvFileError.Empty, error(""))
         assertEquals(CsvFileError.Empty, error(header))
         assertEquals(CsvFileError.NotCsv, error(header + "expense,\"open"))
-        assertEquals(CsvFileError.MissingColumns(listOf("amount", "account")), error("type,date\n"))
         assertEquals(
             CsvFileError.WrongCurrency("USD"),
             error(header + "expense,2026-12-01,,5,usd,Cash,,Food,,"),

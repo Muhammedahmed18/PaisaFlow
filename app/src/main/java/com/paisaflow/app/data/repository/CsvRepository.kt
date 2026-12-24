@@ -11,8 +11,10 @@ import com.paisaflow.app.domain.csv.CsvFileError
 import com.paisaflow.app.domain.csv.CsvReadResult
 import com.paisaflow.app.domain.csv.CsvRow
 import com.paisaflow.app.domain.csv.CsvRowType
+import com.paisaflow.app.domain.csv.CsvTable
+import com.paisaflow.app.domain.csv.ImportMapping
 import com.paisaflow.app.domain.csv.nameKey
-import com.paisaflow.app.domain.csv.readLedgerCsv
+import com.paisaflow.app.domain.csv.readCsv
 import com.paisaflow.app.domain.csv.writeLedgerCsv
 import com.paisaflow.app.domain.model.AccountIcon
 import com.paisaflow.app.domain.model.CategoryColor
@@ -31,11 +33,13 @@ data class NewCategory(val name: String, val type: TransactionType)
 /** What an account holds once the import is done. */
 data class ImportedBalance(val account: String, val balancePaisa: Long, val isNew: Boolean)
 
-/** What importing a file would do. Nothing is saved while [badRows] is not empty. */
+/** What importing a file would do. Unless the user skips [badRows], nothing is saved while there are any. */
 data class ImportSummary(
     val badRows: List<CsvBadRow> = emptyList(),
     /** The file is a TrackWallet export, which has no opening balances. */
     val fromTrackWallet: Boolean = false,
+    /** Rows whose note or a name was cut to the app's limit. */
+    val shortened: Int = 0,
     val income: Int = 0,
     val expenses: Int = 0,
     val transfers: Int = 0,
@@ -60,6 +64,14 @@ data class ImportSummary(
 sealed interface ImportCheck {
     data class Failed(val error: CsvFileError) : ImportCheck
     data class Ready(val summary: ImportSummary) : ImportCheck
+
+    /** Another app's file: the user says what its columns hold. */
+    data class Columns(
+        val table: CsvTable,
+        val suggested: ImportMapping,
+        /** The accounts an entry without one can go to. */
+        val accounts: List<String>,
+    ) : ImportCheck
 }
 
 /** Writes the records to CSV and reads such a file back. */
@@ -76,32 +88,47 @@ class CsvRepository(
     }
 
     /** Says what [import] would do, and saves nothing. */
-    suspend fun preview(text: String, currency: Currency, addDuplicates: Boolean): ImportCheck =
-        withContext(Dispatchers.Default) {
-            when (val read = readLedgerCsv(text, currency, latestDate())) {
-                is CsvReadResult.Failed -> ImportCheck.Failed(read.error)
-                is CsvReadResult.Read ->
-                    ImportCheck.Ready(database.withWriteTransaction { plan(read, addDuplicates).summary })
-            }
-        }
+    suspend fun preview(
+        text: String,
+        currency: Currency,
+        addDuplicates: Boolean,
+        mapping: ImportMapping? = null,
+        skipBadRows: Boolean = false,
+    ): ImportCheck = withContext(Dispatchers.Default) {
+        checked(text, currency, mapping) { plan(it, addDuplicates, skipBadRows).summary }
+    }
 
     /**
      * Adds the file's records in one transaction: all of them or, if anything goes wrong, none.
-     * The result has bad rows, and nothing is saved, if the file cannot be imported.
+     * The result has bad rows, and nothing is saved, if there are any and [skipBadRows] is off.
      */
-    suspend fun import(text: String, currency: Currency, addDuplicates: Boolean): ImportCheck =
-        withContext(Dispatchers.Default) {
-            when (val read = readLedgerCsv(text, currency, latestDate())) {
-                is CsvReadResult.Failed -> ImportCheck.Failed(read.error)
-                is CsvReadResult.Read -> ImportCheck.Ready(
-                    database.withWriteTransaction {
-                        val plan = plan(read, addDuplicates)
-                        if (plan.summary.badRows.isEmpty()) save(plan)
-                        plan.summary
-                    },
-                )
-            }
+    suspend fun import(
+        text: String,
+        currency: Currency,
+        addDuplicates: Boolean,
+        mapping: ImportMapping? = null,
+        skipBadRows: Boolean = false,
+    ): ImportCheck = withContext(Dispatchers.Default) {
+        checked(text, currency, mapping) {
+            val plan = plan(it, addDuplicates, skipBadRows)
+            if (plan.summary.badRows.isEmpty() || skipBadRows) save(plan)
+            plan.summary
         }
+    }
+
+    private suspend fun checked(
+        text: String,
+        currency: Currency,
+        mapping: ImportMapping?,
+        then: suspend (CsvReadResult.Read) -> ImportSummary,
+    ): ImportCheck {
+        val accounts = database.accountDao().getAll().filterNot { it.isArchived }.map { it.name }
+        return when (val read = readCsv(text, currency, latestDate(), mapping, accounts)) {
+            is CsvReadResult.Failed -> ImportCheck.Failed(read.error)
+            is CsvReadResult.NeedsColumns -> ImportCheck.Columns(read.table, read.suggested, accounts)
+            is CsvReadResult.Read -> ImportCheck.Ready(database.withWriteTransaction { then(read) })
+        }
+    }
 
     private suspend fun ledgerRows(): List<CsvRow> {
         val accounts = database.accountDao().getAll()
@@ -163,8 +190,8 @@ class CsvRepository(
         val entries: List<CsvRow>,
     )
 
-    private suspend fun plan(read: CsvReadResult.Read, addDuplicates: Boolean): Plan {
-        if (read.badRows.isNotEmpty()) {
+    private suspend fun plan(read: CsvReadResult.Read, addDuplicates: Boolean, skipBadRows: Boolean): Plan {
+        if (read.badRows.isNotEmpty() && !skipBadRows) {
             return Plan(ImportSummary(badRows = read.badRows), emptyMap(), emptyMap(), emptyList())
         }
         val accountDao = database.accountDao()
@@ -252,7 +279,9 @@ class CsvRepository(
         newCategories.keys.forEach { categories[it] = null }
 
         val summary = ImportSummary(
+            badRows = read.badRows,
             fromTrackWallet = read.fromTrackWallet,
+            shortened = read.shortened,
             income = income,
             expenses = expenses,
             transfers = transfers,

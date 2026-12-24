@@ -11,6 +11,7 @@ import com.paisaflow.app.data.files.CsvText
 import com.paisaflow.app.data.files.decode
 import com.paisaflow.app.data.repository.CsvRepository
 import com.paisaflow.app.domain.csv.CsvFileError
+import com.paisaflow.app.domain.csv.ImportField
 import com.paisaflow.app.domain.model.Currency
 import java.io.IOException
 import java.time.LocalDate
@@ -59,6 +60,35 @@ class CsvViewModelTest {
         await { viewModel.state is ImportState.Preview }
         assertEquals(0, database.transactionDao().getAll().size)
 
+        await {
+            viewModel.confirm()
+            viewModel.state !is ImportState.Preview || (viewModel.state as ImportState.Preview).saving
+        }
+        await { viewModel.state == ImportState.Done }
+        assertEquals(1, database.transactionDao().getAll().size)
+    }
+
+    @Test
+    fun anotherAppsFileAsksForColumnsAndCanSkipBadRows() = runBlocking {
+        val viewModel = importOf("Datum,Betrag\n05/03/2026,-5\nTotal,-5\n")
+        await { viewModel.state is ImportState.Columns }
+        // Only half the rows of the first column are dates, so the user names it.
+        viewModel.changeColumn(ImportField.DATE, 0)
+        viewModel.confirmColumns()
+        await { viewModel.state is ImportState.Preview }
+        assertEquals(1, (viewModel.state as ImportState.Preview).summary.badRows.size)
+
+        viewModel.editColumns()
+        assertEquals(true, viewModel.state is ImportState.Columns)
+        viewModel.changeColumn(ImportField.AMOUNT, null)
+        viewModel.confirmColumns()
+        assertEquals(true, viewModel.state is ImportState.Columns)
+        viewModel.changeColumn(ImportField.AMOUNT, 1)
+        viewModel.confirmColumns()
+        await { viewModel.state is ImportState.Preview }
+
+        viewModel.changeSkipBadRows(true)
+        await { (viewModel.state as ImportState.Preview).summary.expenses == 1 }
         await {
             viewModel.confirm()
             viewModel.state !is ImportState.Preview || (viewModel.state as ImportState.Preview).saving

@@ -6,7 +6,7 @@ import com.paisaflow.app.domain.csv.CsvReadResult
 import com.paisaflow.app.domain.csv.CsvRow
 import com.paisaflow.app.domain.csv.CsvRowError
 import com.paisaflow.app.domain.csv.CsvRowType
-import com.paisaflow.app.domain.csv.readLedgerCsv
+import com.paisaflow.app.domain.csv.readCsv
 import com.paisaflow.app.domain.model.Currency
 import java.time.LocalDate
 import java.time.LocalTime
@@ -21,7 +21,7 @@ class TrackWalletCsvTest {
     private val header = "Date,Transaction,Account,Currency,Amount,Amount_PKR,Category,Subcategory,Note\n"
 
     private fun read(rows: String, currency: Currency = Currency.PKR) =
-        readLedgerCsv(header + rows, currency, today)
+        readCsv(header + rows, currency, today)
 
     private fun rows(text: String) = (read(text) as CsvReadResult.Read).rows
 

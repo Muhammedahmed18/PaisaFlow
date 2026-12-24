@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -38,7 +39,7 @@ import com.paisaflow.app.ui.categories.ScreenHeader
 import com.paisaflow.app.ui.components.LocalCurrency
 
 /** How many names or bad rows are listed before the rest are only counted. */
-private const val SHOWN = 50
+internal const val SHOWN = 50
 
 /** What the picked file would add, and the button that adds it. */
 @Composable
@@ -60,11 +61,12 @@ fun ImportScreen(
                 }
                 is ImportState.Failed -> Message(fileError(state.error))
                 ImportState.Broken -> Message(stringResource(R.string.csv_import_failed))
+                is ImportState.Columns -> Columns(state, viewModel)
                 is ImportState.Preview ->
-                    if (state.summary.badRows.isEmpty()) {
+                    if (state.summary.badRows.isEmpty() || state.skipBadRows) {
                         Preview(state, viewModel)
                     } else {
-                        BadRows(state.summary)
+                        BadRows(state, viewModel)
                     }
                 ImportState.Done -> Unit
             }
@@ -73,7 +75,7 @@ fun ImportScreen(
 }
 
 @Composable
-private fun Message(text: String) {
+internal fun Message(text: String) {
     Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 16.dp))
 }
 
@@ -83,8 +85,6 @@ private fun fileError(error: CsvFileError): String = when (error) {
     CsvFileError.TooLarge -> stringResource(R.string.csv_error_too_large)
     CsvFileError.NotCsv -> stringResource(R.string.csv_error_not_csv)
     CsvFileError.Empty -> stringResource(R.string.csv_error_empty)
-    is CsvFileError.MissingColumns ->
-        stringResource(R.string.csv_error_columns, error.columns.joinToString())
     is CsvFileError.WrongCurrency ->
         stringResource(R.string.csv_error_currency, error.found, LocalCurrency.current.name)
 }
@@ -107,13 +107,17 @@ private fun rowError(error: CsvRowError): String = stringResource(
         CsvRowError.SECOND_OPENING -> R.string.csv_row_second_opening
         CsvRowError.SIGN -> R.string.csv_row_sign
         CsvRowError.TRANSFER_PAIR -> R.string.csv_row_transfer_pair
+        CsvRowError.CURRENCY -> R.string.csv_row_currency
     },
 )
 
 @Composable
-private fun BadRows(summary: ImportSummary) {
-    val rows = summary.badRows
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun ColumnScope.BadRows(state: ImportState.Preview, viewModel: ImportViewModel) {
+    val rows = state.summary.badRows
+    LazyColumn(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         item {
             Message(pluralStringResource(R.plurals.csv_bad_rows, rows.size, rows.size))
         }
@@ -126,6 +130,20 @@ private fun BadRows(summary: ImportSummary) {
         if (rows.size > SHOWN) {
             item { Message(stringResource(R.string.csv_more, rows.size - SHOWN)) }
         }
+    }
+    if (state.mapped) ChangeColumns(viewModel)
+    Button(
+        onClick = { viewModel.changeSkipBadRows(true) },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 56.dp),
+    ) {
+        Text(pluralStringResource(R.plurals.csv_skip_rows, rows.size, rows.size))
+    }
+}
+
+@Composable
+private fun ChangeColumns(viewModel: ImportViewModel) {
+    TextButton(onClick = viewModel::editColumns, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text(stringResource(R.string.csv_change_columns))
     }
 }
 
@@ -145,6 +163,21 @@ private fun ColumnScope.Preview(state: ImportState.Preview, viewModel: ImportVie
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
+            }
+        }
+        if (summary.badRows.isNotEmpty()) {
+            item {
+                val count = summary.badRows.size
+                ImportCard(pluralStringResource(R.plurals.csv_skipped, count, count)) {
+                    TextButton(onClick = { viewModel.changeSkipBadRows(false) }, enabled = !state.saving) {
+                        Text(stringResource(R.string.csv_show_rows))
+                    }
+                }
+            }
+        }
+        if (summary.shortened > 0) {
+            item {
+                Message(pluralStringResource(R.plurals.csv_shortened, summary.shortened, summary.shortened))
             }
         }
         item {
@@ -208,6 +241,7 @@ private fun ColumnScope.Preview(state: ImportState.Preview, viewModel: ImportVie
             }
         }
     }
+    if (state.mapped) ChangeColumns(viewModel)
     Button(
         onClick = viewModel::confirm,
         enabled = summary.hasChanges && !state.saving,
@@ -226,7 +260,7 @@ private fun ColumnScope.Preview(state: ImportState.Preview, viewModel: ImportVie
 }
 
 @Composable
-private fun ImportCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun ImportCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(20.dp),

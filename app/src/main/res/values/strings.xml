@@ -244,7 +244,7 @@
     <string name="csv_export_title">Export CSV</string>
     <string name="csv_export_summary">Save your entries as a spreadsheet file. The file is not encrypted.</string>
     <string name="csv_import_title">Import CSV</string>
-    <string name="csv_import_summary">Add entries from a PaisaFlow or TrackWallet CSV file. You see them first.</string>
+    <string name="csv_import_summary">Add entries from a CSV file, from PaisaFlow or another app. You see them first.</string>
     <string name="csv_exported">CSV file saved</string>
     <string name="csv_export_failed">Couldn\'t save the file. Try another place.</string>
     <string name="csv_imported">Import finished</string>
@@ -253,17 +253,16 @@
     <string name="csv_error_too_large">This file is too large to import.</string>
     <string name="csv_error_not_csv">This is not a CSV file the app can read. Save it as CSV UTF-8 and try again.</string>
     <string name="csv_error_empty">There is nothing to import in this file.</string>
-    <string name="csv_error_columns">This file is missing these columns: %1$s. Its first line must name them, separated by commas.</string>
     <string name="csv_error_currency">This file has amounts in %1$s and the app is set to %2$s. Nothing is converted. Change the currency in Settings to import it.</string>
     <plurals name="csv_bad_rows">
-        <item quantity="one">Nothing was imported. Fix %1$d row and try again.</item>
-        <item quantity="other">Nothing was imported. Fix %1$d rows and try again.</item>
+        <item quantity="one">%1$d row can\'t be read. Nothing has been imported yet.</item>
+        <item quantity="other">%1$d rows can\'t be read. Nothing has been imported yet.</item>
     </plurals>
     <string name="csv_row_number">Row %1$d</string>
-    <string name="csv_row_type">Type must be opening, income, expense or transfer.</string>
-    <string name="csv_row_date" tools:ignore="TypographyDashes">Date must look like 2026-12-24.</string>
+    <string name="csv_row_type">The type isn\'t one the app knows, such as income, expense or transfer.</string>
+    <string name="csv_row_date" tools:ignore="TypographyDashes">The date can\'t be read.</string>
     <string name="csv_row_future">The date is in the future.</string>
-    <string name="csv_row_time">Time must look like 18:30, or be empty.</string>
+    <string name="csv_row_time">The time can\'t be read.</string>
     <string name="csv_row_amount">Amount must be a number above zero, such as 1250.50. An opening balance may be zero.</string>
     <string name="csv_row_account">The account name is missing.</string>
     <string name="csv_row_to_account">A transfer needs a to_account.</string>
@@ -273,8 +272,46 @@
     <string name="csv_row_note_long">The note is longer than 200 characters.</string>
     <string name="csv_row_left_out">left_out must be yes or no.</string>
     <string name="csv_row_second_opening">This account already has an opening row.</string>
-    <string name="csv_row_sign">An expense must be a negative amount and income a positive one.</string>
+    <string name="csv_row_sign">The amount\'s sign doesn\'t fit this kind of entry.</string>
+    <string name="csv_row_currency">This row is in another currency.</string>
     <string name="csv_row_transfer_pair">This transfer has no matching row for the other account.</string>
+    <plurals name="csv_skip_rows">
+        <item quantity="one">Skip %1$d row and continue</item>
+        <item quantity="other">Skip %1$d rows and continue</item>
+    </plurals>
+    <plurals name="csv_skipped">
+        <item quantity="one">%1$d row will be skipped</item>
+        <item quantity="other">%1$d rows will be skipped</item>
+    </plurals>
+    <plurals name="csv_shortened">
+        <item quantity="one">A long note or name in %1$d row will be shortened.</item>
+        <item quantity="other">Long notes or names in %1$d rows will be shortened.</item>
+    </plurals>
+    <string name="csv_show_rows">Show skipped rows</string>
+    <string name="csv_change_columns">Change columns</string>
+    <string name="csv_columns_intro">Check what each column holds. A date and an amount are needed.</string>
+    <string name="csv_field_date">Date</string>
+    <string name="csv_field_time">Time</string>
+    <string name="csv_field_amount">Amount</string>
+    <string name="csv_field_money_out">Money out (debit)</string>
+    <string name="csv_field_money_in">Money in (credit)</string>
+    <string name="csv_field_type">Type (income or expense)</string>
+    <string name="csv_field_category">Category</string>
+    <string name="csv_field_subcategory">Subcategory</string>
+    <string name="csv_field_account">Account</string>
+    <string name="csv_field_to_account">To account (transfers)</string>
+    <string name="csv_field_note">Note</string>
+    <string name="csv_field_currency">Currency</string>
+    <string name="csv_not_used">Not used</string>
+    <string name="csv_column_number">Column %1$d</string>
+    <string name="csv_examples">For example: %1$s</string>
+    <string name="csv_date_order">In a date like 03/04/2026, the first number is the</string>
+    <string name="csv_day">Day</string>
+    <string name="csv_month">Month</string>
+    <string name="csv_decimal_mark">Which is one and a quarter?</string>
+    <string name="csv_plain_amount">An amount without a minus sign is</string>
+    <string name="csv_default_account">Account for entries that name none</string>
+    <string name="csv_continue">Continue</string>
     <string name="csv_trackwallet_title">TrackWallet file</string>
     <string name="csv_trackwallet_text">Subcategories become categories, and the two rows of a transfer become one entry. The file has no opening balances, so after importing, set each account\'s opening balance under Settings, Accounts.</string>
     <string name="csv_more" tools:ignore="PluralsCandidate">And %1$d more</string>
