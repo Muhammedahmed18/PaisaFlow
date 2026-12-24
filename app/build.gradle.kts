@@ -6,6 +6,9 @@ plugins {
     alias(libs.plugins.room3)
 }
 
+// The release key is never in the repository. CI passes it in through these variables.
+val releaseKeystore = providers.environmentVariable("PAISAFLOW_KEYSTORE_FILE").orNull
+
 android {
     namespace = "com.paisaflow.app"
     compileSdk {
@@ -23,8 +26,21 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = providers.environmentVariable("PAISAFLOW_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("PAISAFLOW_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("PAISAFLOW_KEY_PASSWORD").get()
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // Without the key the release APK comes out unsigned.
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
         }
     }
