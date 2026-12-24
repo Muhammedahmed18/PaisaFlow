@@ -122,4 +122,15 @@
     <string name="discard_text">What you entered has not been saved.</string>
     <string name="discard">Discard</string>
     <string name="keep_editing">Keep editing</string>
+    <string name="home_balance">Current balance</string>
+    <string name="home_balance_all_time">All time</string>
+    <string name="home_balance_with_opening">All time, including your opening balance</string>
+    <string name="home_balance_opening_only">Your opening balance</string>
+    <string name="home_income">Income</string>
+    <string name="home_expenses">Expenses</string>
+    <string name="home_recent">Recent</string>
+    <string name="home_recent_today">Today</string>
+    <string name="home_recent_yesterday">Yesterday</string>
+    <string name="home_empty_title">No transactions yet</string>
+    <string name="home_empty_text">Add your first income or expense to see where your money goes.</string>
 </resources>

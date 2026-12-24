@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -140,33 +139,14 @@ fun TransactionDetailsContent(
     }
 
     if (confirmDelete && state is DetailsUiState.Shown) {
-        val transaction = state.transaction
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.transaction_delete_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.transaction_delete_text,
-                        formatSignedPkr(transaction.amountPaisa, transaction.type),
-                        state.category?.name.orEmpty(),
-                        formatDate(transaction.date),
-                    ),
-                )
+        DeleteTransactionDialog(
+            transaction = state.transaction,
+            category = state.category,
+            onConfirm = {
+                confirmDelete = false
+                onDelete()
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmDelete = false
-                        onDelete()
-                    },
-                ) {
-                    Text(stringResource(R.string.category_delete_confirm), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) }
-            },
+            onDismiss = { confirmDelete = false },
         )
     }
 }

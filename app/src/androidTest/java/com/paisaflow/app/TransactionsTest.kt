@@ -6,11 +6,13 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -24,6 +26,31 @@ class TransactionsTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     private fun text(id: Int) = compose.activity.getString(id)
+
+    @Test
+    fun homeOpensTheTransactionForm() {
+        compose.onNodeWithContentDescription(text(R.string.transaction_add)).performClick()
+        compose.waitUntilAtLeastOneExists(hasText(text(R.string.transaction_save_expense)), 5_000)
+    }
+
+    @Test
+    fun holdingARowDeletesIt() {
+        val note = "Hold ${System.currentTimeMillis() % 100_000}"
+        compose.onNodeWithContentDescription(text(R.string.transaction_add)).performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Food"))
+        compose.onNodeWithContentDescription(text(R.string.transaction_amount)).performTextInput("75")
+        compose.onNodeWithText("Food").performClick()
+        compose.onNode(hasSetTextAction() and hasText(text(R.string.transaction_note)))
+            .performScrollTo()
+            .performTextInput(note)
+        compose.onNodeWithText(text(R.string.transaction_save_expense)).performClick()
+        compose.waitUntilDoesNotExist(hasText(text(R.string.transaction_save_expense)), 5_000)
+        compose.waitUntilAtLeastOneExists(hasText(note), 5_000)
+
+        compose.onNodeWithText(note).performTouchInput { longClick() }
+        compose.onNodeWithText(text(R.string.category_delete_confirm)).performClick()
+        compose.waitUntilDoesNotExist(hasText(note), 5_000)
+    }
 
     /** The test keeps the app's data, so it deletes the entry it makes. */
     @Test

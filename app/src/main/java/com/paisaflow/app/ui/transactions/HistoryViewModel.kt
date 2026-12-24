@@ -62,6 +62,8 @@ class HistoryViewModel(
     private val currentDate: () -> LocalDate,
 ) : ViewModel() {
 
+    val deleter = TransactionDeleter(transactions, viewModelScope)
+
     /** Kept outside [state] so that the search box never lags behind the keyboard. */
     var query by mutableStateOf(savedState[QUERY_KEY] ?: "")
         private set

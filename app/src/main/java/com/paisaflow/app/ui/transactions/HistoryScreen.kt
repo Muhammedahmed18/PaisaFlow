@@ -1,17 +1,14 @@
 package com.paisaflow.app.ui.transactions
 
 import android.text.format.DateFormat
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -29,10 +26,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -42,22 +39,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.paisaflow.app.R
 import com.paisaflow.app.domain.model.Category
-import com.paisaflow.app.domain.model.Transaction
 import com.paisaflow.app.domain.model.TransactionType
-import com.paisaflow.app.domain.money.formatSignedPkr
-import com.paisaflow.app.ui.categories.CategoryTile
 import com.paisaflow.app.ui.categories.groupShape
 import java.time.LocalDate
 
@@ -67,11 +59,22 @@ fun HistoryScreen(
     onAdd: () -> Unit,
     onOpen: (Long) -> Unit,
     snackbar: SnackbarHostState,
+    onMessage: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
     var pickingDates by rememberSaveable { mutableStateOf(false) }
+
+    // The row held down, while the user is asked whether to delete it.
+    var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
+    val message = viewModel.deleter.message
+    LaunchedEffect(message) {
+        if (message != null) {
+            onMessage(message)
+            viewModel.deleter.messageShown()
+        }
+    }
 
     // Its own Scaffold, so that the Add button moves up while a confirmation shows under it.
     Scaffold(
@@ -135,8 +138,10 @@ fun HistoryScreen(
                         transaction,
                         state.categories[transaction.categoryId],
                         groupShape(index, day.transactions.size),
-                        is24Hour,
+                        detail = transaction.note
+                            ?: transaction.time?.let { formatTime(it, is24Hour) },
                         onClick = { onOpen(transaction.id) },
+                        onLongClick = { deleting = transaction.id },
                     )
                 }
             }
@@ -149,6 +154,18 @@ fun HistoryScreen(
             latest = state.today,
             onPick = viewModel::chooseDates,
             onDismiss = { pickingDates = false },
+        )
+    }
+
+    state.days.flatMap { it.transactions }.find { it.id == deleting }?.let { transaction ->
+        DeleteTransactionDialog(
+            transaction = transaction,
+            category = state.categories[transaction.categoryId],
+            onConfirm = {
+                deleting = null
+                viewModel.deleter.delete(transaction.id)
+            },
+            onDismiss = { deleting = null },
         )
     }
 }
@@ -292,63 +309,6 @@ private fun DayHeading(date: LocalDate, today: LocalDate) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 16.dp, bottom = 8.dp).semantics { heading() },
     )
-}
-
-@Composable
-private fun TransactionRow(
-    transaction: Transaction,
-    category: Category?,
-    shape: Shape,
-    is24Hour: Boolean,
-    onClick: () -> Unit,
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = shape,
-        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .clickable(onClick = onClick)
-                .heightIn(min = 64.dp)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            category?.let { CategoryTile(it.icon, it.color) }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(category?.name.orEmpty(), style = MaterialTheme.typography.titleMedium)
-                val detail = transaction.note ?: transaction.time?.let { formatTime(it, is24Hour) }
-                if (detail != null) {
-                    Text(
-                        detail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    formatSignedPkr(transaction.amountPaisa, transaction.type),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = amountColor(transaction.type),
-                )
-                Text(
-                    stringResource(
-                        if (transaction.type == TransactionType.EXPENSE) {
-                            R.string.type_expense
-                        } else {
-                            R.string.type_income
-                        },
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
 }
 
 @Composable

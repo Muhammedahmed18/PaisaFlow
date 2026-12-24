@@ -35,6 +35,8 @@ import com.paisaflow.app.ui.categories.CategoriesViewModel
 import com.paisaflow.app.ui.categories.CategoryChange
 import com.paisaflow.app.ui.categories.CategoryEditorScreen
 import com.paisaflow.app.ui.categories.CategoryEditorViewModel
+import com.paisaflow.app.ui.home.HomeScreen
+import com.paisaflow.app.ui.home.HomeViewModel
 import com.paisaflow.app.ui.navigation.BottomSheetSceneStrategy
 import com.paisaflow.app.ui.navigation.CategoriesKey
 import com.paisaflow.app.ui.navigation.CategoryEditorKey
@@ -85,9 +87,11 @@ fun PaisaFlowApp(
     }
 
     Scaffold(
-        // History and Categories show their own, to keep their bottom buttons clear.
+        // Screens with a button at the bottom show their own, to keep it clear.
         snackbarHost = {
-            if (current != TopLevelDestination.History && current != CategoriesKey) SnackbarHost(snackbar)
+            val hasOwn = current == TopLevelDestination.Home ||
+                current == TopLevelDestination.History || current == CategoriesKey
+            if (!hasOwn) SnackbarHost(snackbar)
         },
         bottomBar = {
             if (current is TopLevelDestination) {
@@ -123,6 +127,20 @@ fun PaisaFlowApp(
                     metadata = if (key.isSheet()) bottomSheetEntry else emptyMap(),
                 ) {
                     when (key) {
+                        TopLevelDestination.Home -> HomeScreen(
+                            viewModel = viewModel {
+                                HomeViewModel(
+                                    container.transactions,
+                                    container.categories,
+                                    container.profile,
+                                    container::today,
+                                )
+                            },
+                            onAdd = { open(key, TransactionEditorKey(null)) },
+                            onOpen = { open(key, TransactionDetailsKey(it)) },
+                            snackbar = snackbar,
+                            onMessage = ::confirm,
+                        )
                         TopLevelDestination.Settings -> SettingsScreen(
                             onOpenCategories = { open(key, CategoriesKey) },
                         )
@@ -138,6 +156,7 @@ fun PaisaFlowApp(
                             onAdd = { open(key, TransactionEditorKey(null)) },
                             onOpen = { open(key, TransactionDetailsKey(it)) },
                             snackbar = snackbar,
+                            onMessage = ::confirm,
                         )
                         is TopLevelDestination -> PlaceholderScreen(title = stringResource(key.labelRes))
                         CategoriesKey -> CategoriesScreen(
