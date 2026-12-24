@@ -8,12 +8,16 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.paisaflow.app.data.repository.AccountRepository
 import com.paisaflow.app.data.repository.CategoryRepository
 import com.paisaflow.app.data.repository.TransactionRepository
+import com.paisaflow.app.data.repository.TransferRepository
+import com.paisaflow.app.domain.model.Account
 import com.paisaflow.app.domain.model.Category
 import com.paisaflow.app.domain.model.Transaction
 import com.paisaflow.app.domain.model.TransactionDraft
 import com.paisaflow.app.domain.model.TransactionType
+import com.paisaflow.app.domain.model.TransferDraft
 import com.paisaflow.app.domain.money.AmountError
 import com.paisaflow.app.domain.money.AmountParseResult
 import com.paisaflow.app.domain.money.formatPkrForInput
@@ -21,6 +25,7 @@ import com.paisaflow.app.domain.money.parsePkr
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -36,19 +41,30 @@ private const val NOTE_KEY = "note"
 private const val START_DATE_KEY = "start_date"
 private const val START_TIME_KEY = "start_time"
 private const val NO_TIME = -1
+private const val TRANSFER_KEY = "transfer"
+private const val ACCOUNT_KEY = "account"
+private const val TO_ACCOUNT_KEY = "to_account"
+private const val START_ACCOUNT_KEY = "start_account"
+private const val START_TO_KEY = "start_to_account"
 
 /** Each type remembers its own choice, so switching to the other and back loses nothing. */
 private fun categoryKey(type: TransactionType) = "category_$type"
 
 private fun LocalTime?.minuteOfDay(): Int = this?.let { it.hour * 60 + it.minute } ?: NO_TIME
 
-/** Edits the transaction [transactionId], or creates one when it is null. */
+/**
+ * Edits the entry [transactionId], or creates one when it is null. The id is a transfer's when
+ * [isTransferEntry] is true. A new entry can be switched between expense, income and transfer.
+ */
 class TransactionEditorViewModel(
     private val transactions: TransactionRepository,
     private val categories: CategoryRepository,
+    private val accounts: AccountRepository,
+    private val transfers: TransferRepository,
     private val savedState: SavedStateHandle,
     val transactionId: Long?,
     private val currentDate: () -> LocalDate,
+    private val isTransferEntry: Boolean = false,
     currentTime: () -> LocalTime = LocalTime::now,
 ) : ViewModel() {
 
@@ -76,7 +92,26 @@ class TransactionEditorViewModel(
     var note by mutableStateOf(savedState[NOTE_KEY] ?: "")
         private set
 
+    var isTransfer by mutableStateOf(savedState[TRANSFER_KEY] ?: isTransferEntry)
+        private set
+
+    /** The account of an expense or income, and where a transfer's money comes from. */
+    var accountId by mutableStateOf<Long?>(savedState[ACCOUNT_KEY])
+        private set
+    var toAccountId by mutableStateOf<Long?>(savedState[TO_ACCOUNT_KEY])
+        private set
+    var accountsMissing by mutableStateOf(false)
+        private set
+
     private var allCategories by mutableStateOf<List<Category>>(emptyList())
+    private var allAccounts by mutableStateOf<List<Account>>(emptyList())
+
+    /** Archived accounts this entry already has, which stay selectable for it. */
+    private var keptAccountIds by mutableStateOf<List<Long>>(emptyList())
+
+    /** The accounts to pick from. */
+    val accountChoices: List<Account>
+        get() = allAccounts.filter { !it.isArchived || it.id in keptAccountIds }
 
     /** The archived category this entry already has, which stays selectable for it. */
     private var keptCategoryId by mutableStateOf<Long?>(null)
@@ -104,6 +139,7 @@ class TransactionEditorViewModel(
 
     /** The saved entry being edited, once read. */
     private var original by mutableStateOf<Transaction?>(null)
+    private var originalTransfer by mutableStateOf<com.paisaflow.app.domain.model.Transfer?>(null)
 
     // What a new entry was filled in with, which the user did not type.
     private val startDate: Long
@@ -122,12 +158,19 @@ class TransactionEditorViewModel(
             val typed = amount.text.toString()
             if (transactionId == null) {
                 return typed.isNotEmpty() || note.isNotBlank() || categoryId != null ||
-                    date.toEpochDay() != startDate || time.minuteOfDay() != startTime
+                    date.toEpochDay() != startDate || time.minuteOfDay() != startTime ||
+                    accountId != savedState.get<Long>(START_ACCOUNT_KEY) ||
+                    (isTransfer && toAccountId != savedState.get<Long>(START_TO_KEY))
+            }
+            originalTransfer?.let {
+                return typed != formatPkrForInput(it.amountPaisa) || accountId != it.fromAccountId ||
+                    toAccountId != it.toAccountId || date != it.date || time != it.time ||
+                    note != it.note.orEmpty()
             }
             val saved = original ?: return false
             return typed != formatPkrForInput(saved.amountPaisa) || type != saved.type ||
-                categoryId != saved.categoryId || date != saved.date || time != saved.time ||
-                note != saved.note.orEmpty()
+                categoryId != saved.categoryId || accountId != saved.accountId ||
+                date != saved.date || time != saved.time || note != saved.note.orEmpty()
         }
 
     /** The categories to pick from for the chosen type. */
@@ -144,7 +187,23 @@ class TransactionEditorViewModel(
         val restored = savedState.contains(AMOUNT_KEY)
         viewModelScope.launch {
             try {
-                if (transactionId != null) {
+                if (transactionId != null && isTransferEntry) {
+                    val current = transfers.observe(transactionId).first()
+                    if (current == null) {
+                        isFinished = true
+                        return@launch
+                    }
+                    originalTransfer = current
+                    keptAccountIds = listOf(current.fromAccountId, current.toAccountId)
+                    if (!restored) {
+                        amount.edit { replace(0, length, formatPkrForInput(current.amountPaisa)) }
+                        changeAccount(current.fromAccountId)
+                        changeToAccount(current.toAccountId)
+                        changeDate(current.date)
+                        changeTime(current.time)
+                        changeNote(current.note.orEmpty())
+                    }
+                } else if (transactionId != null) {
                     val current = transactions.observe(transactionId).first()
                     if (current == null) {
                         isFinished = true
@@ -152,19 +211,24 @@ class TransactionEditorViewModel(
                     }
                     original = current
                     keptCategoryId = current.categoryId
+                    keptAccountIds = listOf(current.accountId)
                     // Keep what the user had typed if the system restarted the app.
                     if (!restored) {
                         amount.edit { replace(0, length, formatPkrForInput(current.amountPaisa)) }
                         changeType(current.type)
                         changeCategory(current.categoryId)
+                        changeAccount(current.accountId)
                         changeDate(current.date)
                         changeTime(current.time)
                         changeNote(current.note.orEmpty())
                     }
                 }
                 rememberInput()
-                categories.observeAll().collect {
-                    allCategories = it
+                val lastUsed = if (transactionId == null) lastUsedAccount() else null
+                combine(categories.observeAll(), accounts.observeAll(), ::Pair).collect { (c, a) ->
+                    allCategories = c
+                    allAccounts = a
+                    fillAccounts(lastUsed)
                     isReady = true
                 }
             } catch (e: CancellationException) {
@@ -173,6 +237,30 @@ class TransactionEditorViewModel(
                 failed = true
             }
         }
+    }
+
+    /** The account of the entry recorded most recently. */
+    private suspend fun lastUsedAccount(): Long? {
+        val transaction = transactions.observeAll().first().maxByOrNull { it.createdAt }
+        val transfer = transfers.observeAll().first().maxByOrNull { it.createdAt }
+        return if (transfer != null && (transaction == null || transfer.createdAt > transaction.createdAt)) {
+            transfer.fromAccountId
+        } else {
+            transaction?.accountId
+        }
+    }
+
+    /** Preselects accounts where none, or one that has gone, is chosen. */
+    private fun fillAccounts(lastUsed: Long?) {
+        val ids = accountChoices.map { it.id }
+        if (accountId !in ids) accountId = lastUsed?.takeIf { it in ids } ?: ids.firstOrNull()
+        if (toAccountId !in ids || toAccountId == accountId) {
+            toAccountId = ids.firstOrNull { it != accountId }
+        }
+        savedState[ACCOUNT_KEY] = accountId
+        savedState[TO_ACCOUNT_KEY] = toAccountId
+        if (!savedState.contains(START_ACCOUNT_KEY)) savedState[START_ACCOUNT_KEY] = accountId
+        if (!savedState.contains(START_TO_KEY)) savedState[START_TO_KEY] = toAccountId
     }
 
     /** Saves what was typed, so that it survives the system closing the app. */
@@ -191,7 +279,32 @@ class TransactionEditorViewModel(
         }
     }
 
+    fun chooseTransfer() {
+        isTransfer = true
+        categoryMissing = false
+        savedState[TRANSFER_KEY] = true
+    }
+
+    /** Choosing the other side's account swaps the two. */
+    fun changeAccount(id: Long) {
+        if (isTransfer && id == toAccountId) toAccountId = accountId
+        accountId = id
+        accountsMissing = false
+        savedState[ACCOUNT_KEY] = id
+        savedState[TO_ACCOUNT_KEY] = toAccountId
+    }
+
+    fun changeToAccount(id: Long) {
+        if (id == accountId) accountId = toAccountId
+        toAccountId = id
+        accountsMissing = false
+        savedState[ACCOUNT_KEY] = accountId
+        savedState[TO_ACCOUNT_KEY] = id
+    }
+
     fun changeType(value: TransactionType) {
+        isTransfer = false
+        savedState[TRANSFER_KEY] = false
         type = value
         categoryId = savedState[categoryKey(value)]
         categoryMissing = false
@@ -222,23 +335,44 @@ class TransactionEditorViewModel(
     fun save() {
         if (!isReady || isBusy || isFinished) return
         val parsed = parsePkr(amount.text.toString())
-        val category = categoryId?.takeIf { id -> choices.any { it.id == id } }
         amountError = (parsed as? AmountParseResult.Invalid)?.error
-        categoryMissing = category == null
         failed = false
-        if (parsed !is AmountParseResult.Valid || category == null) return
+        val ids = accountChoices.map { it.id }
+        val account = accountId?.takeIf { it in ids }
+        val write: suspend () -> Boolean = if (isTransfer) {
+            val to = toAccountId?.takeIf { it in ids && it != account }
+            accountsMissing = account == null || to == null
+            if (parsed !is AmountParseResult.Valid || account == null || to == null) return
+            val draft = TransferDraft(parsed.paisa, account, to, date, time, note)
+            suspend {
+                if (transactionId == null) {
+                    transfers.add(draft)
+                    true
+                } else {
+                    transfers.edit(transactionId, draft)
+                }
+            }
+        } else {
+            val category = categoryId?.takeIf { id -> choices.any { it.id == id } }
+            categoryMissing = category == null
+            accountsMissing = account == null
+            if (parsed !is AmountParseResult.Valid || category == null || account == null) return
+            val draft = TransactionDraft(parsed.paisa, type, category, date, time, note, account)
+            suspend {
+                if (transactionId == null) {
+                    transactions.add(draft)
+                    true
+                } else {
+                    transactions.edit(transactionId, draft)
+                }
+            }
+        }
 
-        val draft = TransactionDraft(parsed.paisa, type, category, date, time, note)
         isBusy = true
         viewModelScope.launch {
             try {
-                if (transactionId == null) {
-                    transactions.add(draft)
-                    isSaved = true
-                } else {
-                    // False when it was deleted meanwhile, which leaves nothing to save.
-                    isSaved = transactions.edit(transactionId, draft)
-                }
+                // False when it was deleted meanwhile, which leaves nothing to save.
+                isSaved = write()
                 isFinished = true
             } catch (e: CancellationException) {
                 throw e

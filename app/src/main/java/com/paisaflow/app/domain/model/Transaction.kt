@@ -16,16 +16,18 @@ data class TransactionDraft(
     /** Optional, kept to the minute. */
     val time: LocalTime? = null,
     val note: String? = null,
+    val accountId: Long = FIRST_ACCOUNT_ID,
 )
 
 data class Transaction(
-    val id: Long,
-    val amountPaisa: Long,
+    override val id: Long,
+    override val amountPaisa: Long,
     val type: TransactionType,
     val categoryId: Long,
-    val date: LocalDate,
-    val time: LocalTime?,
-    val note: String?,
-    val createdAt: Instant,
+    override val date: LocalDate,
+    override val time: LocalTime?,
+    override val note: String?,
+    override val createdAt: Instant,
     val updatedAt: Instant,
-)
+    val accountId: Long = FIRST_ACCOUNT_ID,
+) : LedgerEntry

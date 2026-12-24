@@ -30,7 +30,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.paisaflow.app.R
+import com.paisaflow.app.domain.model.Transaction
 import com.paisaflow.app.domain.model.TransactionType
+import com.paisaflow.app.domain.model.Transfer
+import com.paisaflow.app.domain.money.formatPkr
+import com.paisaflow.app.ui.accounts.accountName
 import com.paisaflow.app.domain.money.formatSignedPkr
 import com.paisaflow.app.ui.categories.CategoryTile
 import com.paisaflow.app.ui.categories.ScreenHeader
@@ -61,47 +65,69 @@ fun TransactionDetailsContent(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     Surface(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            ScreenHeader(stringResource(R.string.transaction_details), onBack, Modifier.padding(top = 8.dp))
+            val shown = state as? DetailsUiState.Shown
+            val isTransfer = shown?.entry is Transfer
+            ScreenHeader(
+                stringResource(if (isTransfer) R.string.transfer_details else R.string.transaction_details),
+                onBack,
+                Modifier.padding(top = 8.dp),
+            )
             if (state == DetailsUiState.LoadFailed) Problem(stringResource(R.string.transaction_load_error))
-            if (state !is DetailsUiState.Shown) return@Column
-            val transaction = state.transaction
+            if (shown == null) return@Column
+            val entry = shown.entry
+            val transaction = entry as? Transaction
+            val category = transaction?.let { shown.categories[it.categoryId] }
             val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
             Column(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                state.category?.let { CategoryTile(it.icon, it.color, Modifier.padding(top = 8.dp)) }
+                if (isTransfer) {
+                    TransferTile(Modifier.padding(top = 8.dp))
+                } else {
+                    category?.let { CategoryTile(it.icon, it.color, Modifier.padding(top = 8.dp)) }
+                }
                 Text(
-                    text = formatSignedPkr(transaction.amountPaisa, transaction.type),
+                    text = transaction?.let { formatSignedPkr(it.amountPaisa, it.type) }
+                        ?: formatPkr(entry.amountPaisa),
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Bold,
-                    color = amountColor(transaction.type),
+                    color = transaction?.let { amountColor(it.type) } ?: MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                 )
                 Text(
                     stringResource(
-                        if (transaction.type == TransactionType.EXPENSE) {
-                            R.string.type_expense
-                        } else {
-                            R.string.type_income
+                        when (transaction?.type) {
+                            TransactionType.EXPENSE -> R.string.type_expense
+                            TransactionType.INCOME -> R.string.type_income
+                            null -> R.string.type_transfer
                         },
                     ),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(bottom = 16.dp),
                 )
-                val category = state.category?.let {
+                val categoryName = category?.let {
                     if (it.isArchived) {
                         stringResource(R.string.category_archived_named, it.name)
                     } else {
                         it.name
                     }
                 }.orEmpty()
-                val rows = listOfNotNull(
-                    R.string.transaction_category to category,
-                    R.string.transaction_date to formatDate(transaction.date),
-                    transaction.time?.let { R.string.transaction_time_label to formatTime(it, is24Hour) },
-                    transaction.note?.let { R.string.transaction_note_label to it },
+                val names = when (entry) {
+                    is Transaction -> listOf(
+                        R.string.transaction_category to categoryName,
+                        R.string.account to accountName(shown.accounts[entry.accountId]),
+                    )
+                    is Transfer -> listOf(
+                        R.string.transfer_from to accountName(shown.accounts[entry.fromAccountId]),
+                        R.string.transfer_to to accountName(shown.accounts[entry.toAccountId]),
+                    )
+                }
+                val rows = names + listOfNotNull(
+                    R.string.transaction_date to formatDate(entry.date),
+                    entry.time?.let { R.string.transaction_time_label to formatTime(it, is24Hour) },
+                    entry.note?.let { R.string.transaction_note_label to it },
                 )
                 rows.forEachIndexed { index, (label, value) ->
                     val top = if (index == 0) 24.dp else 4.dp
@@ -140,8 +166,9 @@ fun TransactionDetailsContent(
 
     if (confirmDelete && state is DetailsUiState.Shown) {
         DeleteTransactionDialog(
-            transaction = state.transaction,
-            category = state.category,
+            entry = state.entry,
+            categories = state.categories,
+            accounts = state.accounts,
             onConfirm = {
                 confirmDelete = false
                 onDelete()

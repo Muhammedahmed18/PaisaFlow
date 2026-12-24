@@ -3,7 +3,7 @@ package com.paisaflow.app.data
 import com.paisaflow.app.data.db.PaisaFlowDatabase
 import com.paisaflow.app.data.repository.BudgetRepository
 import com.paisaflow.app.data.repository.CategoryRepository
-import com.paisaflow.app.data.repository.ProfileRepository
+import com.paisaflow.app.data.repository.AccountRepository
 import com.paisaflow.app.data.repository.TransactionRepository
 import com.paisaflow.app.domain.model.TransactionDraft
 import com.paisaflow.app.domain.model.TransactionType.EXPENSE
@@ -28,7 +28,7 @@ class PersistenceTest {
         TransactionRepository(first, clock) { LocalDate.MAX }
             .add(TransactionDraft(250, EXPENSE, category, LocalDate.of(2026, 12, 24)))
         BudgetRepository(first.budgetDao(), clock).setLimitPaisa(month, 900)
-        ProfileRepository(first.profileDao(), clock).setOpeningBalancePaisa(1_000)
+        AccountRepository(first, clock).setFirstOpening(1_000)
         first.close()
 
         val reopened = PaisaFlowDatabase.create(context())
@@ -44,7 +44,7 @@ class PersistenceTest {
             )
             assertEquals(
                 1_000L,
-                ProfileRepository(reopened.profileDao(), clock).observeOpeningBalancePaisa().first(),
+                AccountRepository(reopened, clock).observeAll().first().single().openingBalancePaisa,
             )
         } finally {
             reopened.close()

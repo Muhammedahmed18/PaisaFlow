@@ -17,11 +17,18 @@ import com.paisaflow.app.domain.model.TransactionType
             onDelete = ForeignKey.RESTRICT,
             onUpdate = ForeignKey.RESTRICT,
         ),
+        ForeignKey(
+            entity = AccountEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["accountId"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
     ],
     indices = [
         Index("dateEpochDay"),
         Index("categoryId", "dateEpochDay"),
         Index("type", "dateEpochDay"),
+        Index("accountId", "dateEpochDay"),
     ],
 )
 data class TransactionEntity(
@@ -29,6 +36,7 @@ data class TransactionEntity(
     val amountPaisa: Long,
     val type: TransactionType,
     val categoryId: Long,
+    val accountId: Long,
     val dateEpochDay: Long,
     val minuteOfDay: Int?,
     val note: String?,

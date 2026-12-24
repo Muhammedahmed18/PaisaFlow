@@ -4,7 +4,12 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.SavedStateHandle
 import com.paisaflow.app.data.TestClock
 import com.paisaflow.app.data.inMemoryDatabase
+import com.paisaflow.app.data.repository.AccountRepository
 import com.paisaflow.app.data.repository.CategoryRepository
+import com.paisaflow.app.data.repository.TransferRepository
+import com.paisaflow.app.domain.model.FIRST_ACCOUNT_ID
+import com.paisaflow.app.domain.model.Transaction
+import com.paisaflow.app.domain.model.TransferDraft
 import com.paisaflow.app.data.repository.TransactionRepository
 import com.paisaflow.app.domain.model.TransactionDraft
 import com.paisaflow.app.domain.model.TransactionType.EXPENSE
@@ -38,6 +43,8 @@ class TransactionViewModelTest {
     private val database = inMemoryDatabase()
     private val categories = CategoryRepository(database, TestClock())
     private val transactions = TransactionRepository(database, TestClock()) { today }
+    private val accounts = AccountRepository(database, TestClock())
+    private val transfers = TransferRepository(database, TestClock()) { today }
     private var food = 0L
     private var salary = 0L
 
@@ -57,7 +64,9 @@ class TransactionViewModelTest {
     }
 
     private fun editor(id: Long?, saved: SavedStateHandle = SavedStateHandle()) =
-        TransactionEditorViewModel(transactions, categories, saved, id, { today }) { LocalTime.of(13, 20, 59) }
+        TransactionEditorViewModel(
+            transactions, categories, accounts, transfers, saved, id, { today },
+        ) { LocalTime.of(13, 20, 59) }
             .also { editor -> waitUntil { editor.isReady || editor.isFinished } }
 
     private fun waitUntil(condition: () -> Boolean) {
@@ -180,7 +189,7 @@ class TransactionViewModelTest {
     @Test
     fun deletingRemovesItAndTheDetailsSayItIsGone() = runBlocking {
         val id = transactions.add(draft())
-        val details = TransactionDetailsViewModel(transactions, categories, id)
+        val details = TransactionDetailsViewModel(transactions, categories, accounts, transfers, id)
         withTimeout(5_000) { details.state.first { it is DetailsUiState.Shown } }
         details.delete()
         waitUntil { details.isDeleted }
@@ -195,10 +204,10 @@ class TransactionViewModelTest {
         transactions.add(draft(today.minusDays(1)))
         transactions.add(draft(today.minusMonths(1), "Old"))
         transactions.add(TransactionDraft(900, INCOME, salary, today))
-        val history = HistoryViewModel(transactions, categories, SavedStateHandle()) { today }
+        val history = HistoryViewModel(transactions, categories, accounts, transfers, SavedStateHandle()) { today }
         suspend fun next(match: (HistoryUiState) -> Boolean) =
             withTimeout(5_000) { history.state.first { !it.isLoading && match(it) } }
-        fun HistoryUiState.count() = days.sumOf { it.transactions.size }
+        fun HistoryUiState.count() = days.sumOf { it.entries.size }
 
         assertEquals(
             listOf(today, today.minusDays(1), today.minusMonths(1)),
@@ -225,5 +234,95 @@ class TransactionViewModelTest {
         assertEquals(2, next { it.choices.preset == DatePreset.CUSTOM }.count())
         history.changeQuery("nothing like this")
         assertFalse(next { it.days.isEmpty() }.isLedgerEmpty)
+    }
+
+    private fun transferEditor(id: Long?) =
+        TransactionEditorViewModel(
+            transactions, categories, accounts, transfers, SavedStateHandle(), id, { today }, id != null,
+        ) { LocalTime.of(9, 0) }
+            .also { editor -> waitUntil { editor.isReady || editor.isFinished } }
+
+    @Test
+    fun aNewEntryStartsOnTheAccountUsedLast() {
+        val bank = runBlocking {
+            val bank = accounts.add("Bank", "bank", 1)
+            transactions.add(draft().copy(accountId = bank))
+            bank
+        }
+
+        val editor = editor(null)
+
+        assertEquals(bank, editor.accountId)
+        assertFalse(editor.hasUnsavedInput)
+        editor.changeAccount(FIRST_ACCOUNT_ID)
+        assertTrue(editor.hasUnsavedInput)
+    }
+
+    @Test
+    fun savesEditsAndReopensATransfer() {
+        val bank = runBlocking { accounts.add("Bank", "bank", 1) }
+        val editor = editor(null)
+        editor.chooseTransfer()
+        editor.amount.setTextAndPlaceCursorAtEnd("25")
+        // Choosing the account already on the other side swaps them.
+        editor.changeAccount(bank)
+        assertEquals(FIRST_ACCOUNT_ID, editor.toAccountId)
+        editor.save()
+        waitUntil { editor.isFinished }
+
+        val saved = runBlocking { transfers.observeAll().first() }.single()
+        assertEquals(bank, saved.fromAccountId)
+        assertEquals(FIRST_ACCOUNT_ID, saved.toAccountId)
+        assertEquals(2_500, saved.amountPaisa)
+        assertTrue(stored().isEmpty())
+
+        val again = transferEditor(saved.id)
+        assertTrue(again.isTransfer)
+        assertFalse(again.hasUnsavedInput)
+        again.changeToAccount(bank)
+        again.save()
+        waitUntil { again.isFinished }
+
+        val edited = runBlocking { transfers.observeAll().first() }.single()
+        assertEquals(FIRST_ACCOUNT_ID, edited.fromAccountId)
+        assertEquals(bank, edited.toAccountId)
+    }
+
+    @Test
+    fun aTransferNeedsASecondAccount() {
+        val editor = editor(null)
+        editor.chooseTransfer()
+        editor.amount.setTextAndPlaceCursorAtEnd("25")
+        editor.save()
+
+        assertTrue(editor.accountsMissing)
+        assertFalse(editor.isFinished)
+    }
+
+    @Test
+    fun historyFiltersByAccountAndByTransfers() {
+        val bank = runBlocking {
+            val bank = accounts.add("Bank", "bank", 1)
+            transactions.add(draft())
+            transfers.add(TransferDraft(100, bank, FIRST_ACCOUNT_ID, today))
+            bank
+        }
+        val history = HistoryViewModel(transactions, categories, accounts, transfers, SavedStateHandle()) { today }
+
+        fun entries(condition: (Int) -> Boolean) = runBlocking {
+            withTimeout(5_000) {
+                history.state.first { !it.isLoading && condition(it.days.sumOf { day -> day.entries.size }) }
+            }.days.flatMap { it.entries }
+        }
+
+        assertEquals(2, entries { it == 2 }.size)
+        history.chooseAccount(bank)
+        assertFalse(entries { it == 1 }.single() is Transaction)
+        history.chooseAccount(FIRST_ACCOUNT_ID)
+        assertEquals(2, entries { it == 2 }.size)
+        history.chooseType(EXPENSE)
+        assertTrue(entries { it == 1 }.single() is Transaction)
+        history.chooseTransfers()
+        assertFalse(entries { list -> list == 1 && history.state.value.choices.transfersOnly }.single() is Transaction)
     }
 }

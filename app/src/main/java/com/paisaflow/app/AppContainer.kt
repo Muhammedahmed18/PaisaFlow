@@ -7,10 +7,11 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.paisaflow.app.data.db.PaisaFlowDatabase
 import com.paisaflow.app.data.preferences.PreferencesRepository
+import com.paisaflow.app.data.repository.AccountRepository
 import com.paisaflow.app.data.repository.BudgetRepository
 import com.paisaflow.app.data.repository.CategoryRepository
-import com.paisaflow.app.data.repository.ProfileRepository
 import com.paisaflow.app.data.repository.TransactionRepository
+import com.paisaflow.app.data.repository.TransferRepository
 import com.paisaflow.app.domain.period.today
 import java.time.Clock
 import java.time.LocalDate
@@ -25,7 +26,8 @@ class AppContainer(context: Context) {
     val categories by lazy { CategoryRepository(database, clock) }
     val transactions by lazy { TransactionRepository(database, clock, ::today) }
     val budgets by lazy { BudgetRepository(database.budgetDao(), clock) }
-    val profile by lazy { ProfileRepository(database.profileDao(), clock) }
+    val accounts by lazy { AccountRepository(database, clock) }
+    val transfers by lazy { TransferRepository(database, clock, ::today) }
 
     /** Today where the user is, read again each time so a change of day or zone is picked up. */
     fun today(): LocalDate = today(clock, ZoneId.systemDefault())

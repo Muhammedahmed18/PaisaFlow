@@ -1,5 +1,6 @@
 package com.paisaflow.app.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,9 +23,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.paisaflow.app.R
 
-/** Only the entry to categories for now; the other settings arrive with their own phases. */
+/** Accounts and categories for now; the other settings arrive with their own phases. */
 @Composable
-fun SettingsScreen(onOpenCategories: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    onOpenAccounts: () -> Unit,
+    onOpenCategories: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
@@ -41,28 +46,31 @@ fun SettingsScreen(onOpenCategories: () -> Unit, modifier: Modifier = Modifier) 
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.semantics { heading() },
             )
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .clickable(role = Role.Button, onClick = onOpenCategories)
-                        .heightIn(min = 72.dp)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.categories_title),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        stringResource(R.string.categories_summary),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            SettingsEntry(R.string.accounts_title, R.string.accounts_summary, onOpenAccounts)
+            SettingsEntry(R.string.categories_title, R.string.categories_summary, onOpenCategories)
+        }
+    }
+}
+
+@Composable
+private fun SettingsEntry(@StringRes title: Int, @StringRes summary: Int, onClick: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .clickable(role = Role.Button, onClick = onClick)
+                .heightIn(min = 72.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(summary),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

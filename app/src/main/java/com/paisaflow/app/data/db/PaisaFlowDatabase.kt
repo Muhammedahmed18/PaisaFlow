@@ -18,16 +18,18 @@ import kotlinx.coroutines.Dispatchers
         CategoryEntity::class,
         TransactionEntity::class,
         BudgetEntity::class,
-        ProfileEntity::class,
+        AccountEntity::class,
+        TransferEntity::class,
     ],
-    version = 1,
+    version = 3,
     exportSchema = true,
 )
 abstract class PaisaFlowDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun transactionDao(): TransactionDao
     abstract fun budgetDao(): BudgetDao
-    abstract fun profileDao(): ProfileDao
+    abstract fun accountDao(): AccountDao
+    abstract fun transferDao(): TransferDao
 
     companion object {
         const val NAME = "paisaflow.db"
@@ -40,6 +42,8 @@ abstract class PaisaFlowDatabase : RoomDatabase() {
                 .setDriver(AndroidSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .addCallback(SeedDefaultCategories(clock))
+                .addCallback(SeedFirstAccount(clock))
+                .addMigrations(Migration1To2(clock), Migration2To3())
                 .build()
     }
 }

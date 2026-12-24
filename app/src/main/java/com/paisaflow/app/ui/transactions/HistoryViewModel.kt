@@ -6,8 +6,15 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.paisaflow.app.data.repository.AccountRepository
 import com.paisaflow.app.data.repository.CategoryRepository
 import com.paisaflow.app.data.repository.TransactionRepository
+import com.paisaflow.app.data.repository.TransferRepository
+import com.paisaflow.app.domain.calculation.filterTransfers
+import com.paisaflow.app.domain.model.Account
+import com.paisaflow.app.domain.model.LedgerEntry
+import com.paisaflow.app.domain.model.Transfer
+import com.paisaflow.app.domain.model.mergeNewestFirst
 import com.paisaflow.app.domain.calculation.TransactionFilter
 import com.paisaflow.app.domain.calculation.filterTransactions
 import com.paisaflow.app.domain.model.Category
@@ -31,14 +38,17 @@ data class HistoryChoices(
     val categoryId: Long? = null,
     val preset: DatePreset = DatePreset.ALL,
     val range: DateRange? = null,
+    val accountId: Long? = null,
+    val transfersOnly: Boolean = false,
 )
 
-data class HistoryDay(val date: LocalDate, val transactions: List<Transaction>)
+data class HistoryDay(val date: LocalDate, val entries: List<LedgerEntry>)
 
 data class HistoryUiState(
     val choices: HistoryChoices = HistoryChoices(),
     val days: List<HistoryDay> = emptyList(),
     val categories: Map<Long, Category> = emptyMap(),
+    val accounts: Map<Long, Account> = emptyMap(),
     /** The categories the category filter offers, archived ones included. */
     val filterCategories: List<Category> = emptyList(),
     val today: LocalDate = LocalDate.MIN,
@@ -54,15 +64,26 @@ private const val CATEGORY_KEY = "category"
 private const val PRESET_KEY = "preset"
 private const val FROM_KEY = "from"
 private const val TO_KEY = "to"
+private const val ACCOUNT_KEY = "account"
+private const val TRANSFERS_KEY = "transfers"
+
+private data class Ledger(
+    val transactions: List<Transaction>,
+    val categories: List<Category>,
+    val transfers: List<Transfer>,
+    val accounts: List<Account>,
+)
 
 class HistoryViewModel(
     transactions: TransactionRepository,
     categories: CategoryRepository,
+    accounts: AccountRepository,
+    transfers: TransferRepository,
     private val savedState: SavedStateHandle,
     private val currentDate: () -> LocalDate,
 ) : ViewModel() {
 
-    val deleter = TransactionDeleter(transactions, viewModelScope)
+    val deleter = TransactionDeleter(transactions, transfers, viewModelScope)
 
     /** Kept outside [state] so that the search box never lags behind the keyboard. */
     var query by mutableStateOf(savedState[QUERY_KEY] ?: "")
@@ -70,7 +91,7 @@ class HistoryViewModel(
 
     private val queryFlow = savedState.getStateFlow(QUERY_KEY, query)
 
-    private val choices = combine(
+    private val periodChoices = combine(
         savedState.getStateFlow<String?>(TYPE_KEY, null),
         savedState.getStateFlow<Long?>(CATEGORY_KEY, null),
         savedState.getStateFlow(PRESET_KEY, DatePreset.ALL.name),
@@ -92,9 +113,23 @@ class HistoryViewModel(
         HistoryChoices(type?.let(TransactionType::valueOf), category, preset, range)
     }
 
+    private val choices = combine(
+        periodChoices,
+        savedState.getStateFlow<Long?>(ACCOUNT_KEY, null),
+        savedState.getStateFlow(TRANSFERS_KEY, false),
+    ) { chosen, account, transfersOnly ->
+        chosen.copy(accountId = account, transfersOnly = transfersOnly)
+    }
+
     // Null stands for a failed read.
-    private val ledger = combine(transactions.observeAll(), categories.observeAll()) { a, b -> a to b }
-        .map<Pair<List<Transaction>, List<Category>>, Pair<List<Transaction>, List<Category>>?> { it }
+    private val ledger = combine(
+        transactions.observeAll(),
+        categories.observeAll(),
+        transfers.observeAll(),
+        accounts.observeAll(),
+        ::Ledger,
+    )
+        .map<Ledger, Ledger?> { it }
         .catch { emit(null) }
 
     val state: StateFlow<HistoryUiState> =
@@ -102,20 +137,31 @@ class HistoryViewModel(
             if (data == null) {
                 return@combine HistoryUiState(chosen, isLoading = false, loadFailed = true)
             }
-            val (all, allCategories) = data
+            val (all, allCategories, allTransfers, allAccounts) = data
             val byId = allCategories.associateBy { it.id }
-            val filter = TransactionFilter(text, chosen.type, chosen.categoryId, chosen.range)
-            val shown = filterTransactions(all, byId.mapValues { it.value.name }, filter)
+            val accountsById = allAccounts.associateBy { it.id }
+            val filter = TransactionFilter(
+                text,
+                chosen.type,
+                chosen.categoryId,
+                chosen.range,
+                chosen.accountId,
+                chosen.transfersOnly,
+            )
+            val shown = mergeNewestFirst(
+                filterTransactions(all, byId.mapValues { it.value.name }, filter),
+                filterTransfers(allTransfers, accountsById.mapValues { it.value.name }, filter),
+            )
             HistoryUiState(
                 choices = chosen,
-                // The repository already returns the newest first.
                 days = shown.groupBy { it.date }.map { (date, rows) -> HistoryDay(date, rows) },
                 categories = byId,
+                accounts = accountsById,
                 filterCategories = allCategories.filter {
                     chosen.type == null || it.type == chosen.type
                 },
                 today = currentDate(),
-                isLedgerEmpty = all.isEmpty(),
+                isLedgerEmpty = all.isEmpty() && allTransfers.isEmpty(),
                 isLoading = false,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryUiState())
@@ -130,9 +176,23 @@ class HistoryViewModel(
         val category = state.value.categories[savedState.get<Long?>(CATEGORY_KEY)]
         if (type != null && category != null && category.type != type) chooseCategory(null)
         savedState[TYPE_KEY] = type?.name
+        savedState[TRANSFERS_KEY] = false
+    }
+
+    /** A transfer has no category, so that filter is dropped. */
+    fun chooseTransfers() {
+        chooseType(null)
+        chooseCategory(null)
+        savedState[TRANSFERS_KEY] = true
+    }
+
+    /** Null shows every account. */
+    fun chooseAccount(id: Long?) {
+        savedState[ACCOUNT_KEY] = id
     }
 
     fun chooseCategory(id: Long?) {
+        if (id != null) savedState[TRANSFERS_KEY] = false
         savedState[CATEGORY_KEY] = id
     }
 
@@ -151,6 +211,7 @@ class HistoryViewModel(
         changeQuery("")
         chooseType(null)
         chooseCategory(null)
+        chooseAccount(null)
         choosePreset(DatePreset.ALL)
     }
 }

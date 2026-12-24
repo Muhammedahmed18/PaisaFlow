@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,11 +51,16 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.paisaflow.app.R
+import com.paisaflow.app.domain.model.LedgerEntry
 import com.paisaflow.app.domain.model.TransactionType
+import com.paisaflow.app.domain.model.listKey
+import com.paisaflow.app.ui.accounts.AccountBalance
+import com.paisaflow.app.ui.accounts.AccountTile
+import com.paisaflow.app.ui.accounts.accountName
 import com.paisaflow.app.domain.money.formatPkr
 import com.paisaflow.app.ui.categories.groupShape
 import com.paisaflow.app.ui.transactions.DeleteTransactionDialog
-import com.paisaflow.app.ui.transactions.TransactionRow
+import com.paisaflow.app.ui.transactions.LedgerRow
 import com.paisaflow.app.ui.transactions.amountColor
 import com.paisaflow.app.ui.transactions.formatDayHeading
 import com.paisaflow.app.ui.transactions.formatTime
@@ -65,7 +73,8 @@ private const val LARGE_TEXT = 1.3f
 fun HomeScreen(
     viewModel: HomeViewModel,
     onAdd: () -> Unit,
-    onOpen: (Long) -> Unit,
+    onOpen: (LedgerEntry) -> Unit,
+    onOpenAccount: (Long) -> Unit,
     snackbar: SnackbarHostState,
     onMessage: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -78,7 +87,7 @@ fun HomeScreen(
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
 
     // The row held down, while the user is asked whether to delete it.
-    var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
+    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     val message = viewModel.deleter.message
     LaunchedEffect(message) {
         if (message != null) {
@@ -115,6 +124,7 @@ fun HomeScreen(
                 item { Text(stringResource(R.string.transaction_load_error)) }
             } else if (!state.isLoading) {
                 item(key = "balance") { BalanceCard(state) }
+                item(key = "accounts") { AccountCards(state.accountCards, onOpenAccount) }
                 item(key = "month") { MonthCards(state) }
                 if (state.recent.isEmpty()) {
                     item(key = "empty") { EmptyState() }
@@ -131,15 +141,15 @@ fun HomeScreen(
                     // Each day is named once, above its rows, so a row holds only its note or time.
                     state.recent.groupBy { it.date }.forEach { (date, onDay) ->
                         item(key = "day-$date") { DayLabel(date, state.today) }
-                        itemsIndexed(onDay, key = { _, it -> it.id }) { index, transaction ->
-                            TransactionRow(
-                                transaction,
-                                state.categories[transaction.categoryId],
+                        itemsIndexed(onDay, key = { _, it -> it.listKey }) { index, entry ->
+                            LedgerRow(
+                                entry,
+                                state.categories,
+                                state.accounts,
                                 groupShape(index, onDay.size),
-                                detail = transaction.note
-                                    ?: transaction.time?.let { formatTime(it, is24Hour) },
-                                onClick = { onOpen(transaction.id) },
-                                onLongClick = { deleting = transaction.id },
+                                detail = entry.note ?: entry.time?.let { formatTime(it, is24Hour) },
+                                onClick = { onOpen(entry) },
+                                onLongClick = { deleting = entry.listKey },
                             )
                         }
                     }
@@ -148,13 +158,14 @@ fun HomeScreen(
         }
     }
 
-    state.recent.find { it.id == deleting }?.let { transaction ->
+    state.recent.find { it.listKey == deleting }?.let { entry ->
         DeleteTransactionDialog(
-            transaction = transaction,
-            category = state.categories[transaction.categoryId],
+            entry = entry,
+            categories = state.categories,
+            accounts = state.accounts,
             onConfirm = {
                 deleting = null
-                viewModel.deleter.delete(transaction.id)
+                viewModel.deleter.delete(entry)
             },
             onDismiss = { deleting = null },
         )
@@ -193,11 +204,59 @@ private fun BalanceCard(state: HomeUiState) {
             Text(stringResource(R.string.home_balance), style = MaterialTheme.typography.labelLarge)
             Amount(formatPkr(state.balancePaisa), largest = 44.sp)
             val covers = when {
+                state.accountCards.any { it.account.excludeFromTotals } -> R.string.home_balance_some_accounts
+                state.accountCards.size > 1 -> R.string.home_balance_accounts
                 state.openingBalancePaisa == 0L -> R.string.home_balance_all_time
                 state.recent.isEmpty() -> R.string.home_balance_opening_only
                 else -> R.string.home_balance_with_opening
             }
             Text(stringResource(covers), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** One card for each account, scrolling sideways. A tap shows that account's history. */
+@Composable
+private fun AccountCards(cards: List<AccountBalance>, onOpen: (Long) -> Unit) {
+    Column(modifier = Modifier.padding(top = 12.dp)) {
+        Text(
+            stringResource(R.string.home_accounts),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(bottom = 8.dp).semantics { heading() },
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(cards, key = { it.account.id }) { card ->
+                Surface(
+                    onClick = { onOpen(card.account.id) },
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.widthIn(min = 140.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        AccountTile(card.account)
+                        Text(
+                            accountName(card.account),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            formatPkr(card.balancePaisa),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        if (card.account.excludeFromTotals) {
+                            Text(
+                                stringResource(R.string.account_not_in_balance),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

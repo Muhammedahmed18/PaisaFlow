@@ -115,7 +115,7 @@ class TransactionRepositoryTest {
     @Test
     fun databaseItselfRefusesATypeMismatch() = runTest {
         val wrong = TransactionEntity(
-            amountPaisa = 1, type = INCOME, categoryId = food, dateEpochDay = 0,
+            amountPaisa = 1, type = INCOME, categoryId = food, accountId = 1, dateEpochDay = 0,
             minuteOfDay = null, note = null, createdAt = 0, updatedAt = 0,
         )
         assertTrue(runCatching { database.transactionDao().insert(wrong) }.isFailure)

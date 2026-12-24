@@ -11,6 +11,10 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -30,6 +34,15 @@ import androidx.navigation3.ui.NavDisplay
 import com.paisaflow.app.AppContainer
 import com.paisaflow.app.PaisaFlowApplication
 import com.paisaflow.app.R
+import com.paisaflow.app.domain.model.LedgerEntry
+import com.paisaflow.app.domain.model.Transfer
+import com.paisaflow.app.ui.accounts.AccountChange
+import com.paisaflow.app.ui.accounts.AccountEditorScreen
+import com.paisaflow.app.ui.accounts.AccountEditorViewModel
+import com.paisaflow.app.ui.accounts.AccountsScreen
+import com.paisaflow.app.ui.accounts.AccountsViewModel
+import com.paisaflow.app.ui.navigation.AccountEditorKey
+import com.paisaflow.app.ui.navigation.AccountsKey
 import com.paisaflow.app.ui.categories.CategoriesScreen
 import com.paisaflow.app.ui.categories.CategoriesViewModel
 import com.paisaflow.app.ui.categories.CategoryChange
@@ -68,6 +81,8 @@ fun PaisaFlowApp(
     val sheets = remember { BottomSheetSceneStrategy<NavKey>() }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    // The account tapped on Home, which History then filters by.
+    var accountRequest by rememberSaveable { mutableStateOf<Long?>(null) }
     val resources = LocalResources.current
 
     fun confirm(message: Int) {
@@ -90,7 +105,8 @@ fun PaisaFlowApp(
         // Screens with a button at the bottom show their own, to keep it clear.
         snackbarHost = {
             val hasOwn = current == TopLevelDestination.Home ||
-                current == TopLevelDestination.History || current == CategoriesKey
+                current == TopLevelDestination.History || current == CategoriesKey ||
+                current == AccountsKey
             if (!hasOwn) SnackbarHost(snackbar)
         },
         bottomBar = {
@@ -132,16 +148,22 @@ fun PaisaFlowApp(
                                 HomeViewModel(
                                     container.transactions,
                                     container.categories,
-                                    container.profile,
+                                    container.accounts,
+                                    container.transfers,
                                     container::today,
                                 )
                             },
                             onAdd = { open(key, TransactionEditorKey(null)) },
-                            onOpen = { open(key, TransactionDetailsKey(it)) },
+                            onOpen = { open(key, detailsKey(it)) },
+                            onOpenAccount = {
+                                accountRequest = it
+                                backStack.switchTopLevel(TopLevelDestination.History, start)
+                            },
                             snackbar = snackbar,
                             onMessage = ::confirm,
                         )
                         TopLevelDestination.Settings -> SettingsScreen(
+                            onOpenAccounts = { open(key, AccountsKey) },
                             onOpenCategories = { open(key, CategoriesKey) },
                         )
                         TopLevelDestination.History -> HistoryScreen(
@@ -149,12 +171,16 @@ fun PaisaFlowApp(
                                 HistoryViewModel(
                                     container.transactions,
                                     container.categories,
+                                    container.accounts,
+                                    container.transfers,
                                     createSavedStateHandle(),
                                     container::today,
                                 )
                             },
                             onAdd = { open(key, TransactionEditorKey(null)) },
-                            onOpen = { open(key, TransactionDetailsKey(it)) },
+                            onOpen = { open(key, detailsKey(it)) },
+                            accountRequest = accountRequest,
+                            onAccountRequestTaken = { accountRequest = null },
                             snackbar = snackbar,
                             onMessage = ::confirm,
                         )
@@ -182,34 +208,69 @@ fun PaisaFlowApp(
                                 close(key)
                             },
                         )
+                        AccountsKey -> AccountsScreen(
+                            viewModel = viewModel {
+                                AccountsViewModel(
+                                    container.accounts,
+                                    container.transactions,
+                                    container.transfers,
+                                )
+                            },
+                            onBack = { close(key) },
+                            onNew = { open(key, AccountEditorKey(null)) },
+                            onEdit = { open(key, AccountEditorKey(it)) },
+                            snackbar = snackbar,
+                        )
+                        is AccountEditorKey -> AccountEditorScreen(
+                            viewModel = viewModel {
+                                AccountEditorViewModel(container.accounts, createSavedStateHandle(), key.id)
+                            },
+                            onClose = { change ->
+                                if (change != null) confirm(change.message)
+                                close(key)
+                            },
+                        )
                         is TransactionEditorKey -> TransactionEditorScreen(
                             viewModel = viewModel {
                                 TransactionEditorViewModel(
                                     container.transactions,
                                     container.categories,
+                                    container.accounts,
+                                    container.transfers,
                                     createSavedStateHandle(),
                                     key.id,
                                     container::today,
+                                    key.isTransfer,
                                 )
                             },
                             onClose = { saved ->
-                                if (saved) confirm(R.string.transaction_saved)
+                                if (saved != null) confirm(saved)
                                 close(key)
                             },
                             onAddCategory = { open(key, CategoryEditorKey(null, it)) },
+                            onAddAccount = { open(key, AccountEditorKey(null)) },
                         )
                         is TransactionDetailsKey -> TransactionDetailsScreen(
                             viewModel = viewModel {
                                 TransactionDetailsViewModel(
                                     container.transactions,
                                     container.categories,
+                                    container.accounts,
+                                    container.transfers,
                                     key.id,
+                                    key.isTransfer,
                                 )
                             },
                             onBack = { close(key) },
-                            onEdit = { open(key, TransactionEditorKey(key.id)) },
+                            onEdit = { open(key, TransactionEditorKey(key.id, key.isTransfer)) },
                             onDeleted = {
-                                confirm(R.string.transaction_deleted)
+                                confirm(
+                                    if (key.isTransfer) {
+                                        R.string.transfer_deleted
+                                    } else {
+                                        R.string.transaction_deleted
+                                    },
+                                )
                                 close(key)
                             },
                         )
@@ -221,7 +282,16 @@ fun PaisaFlowApp(
     }
 }
 
-private fun NavKey.isSheet() = this is TransactionEditorKey || this is CategoryEditorKey
+private fun NavKey.isSheet() = this is TransactionEditorKey || this is CategoryEditorKey || this is AccountEditorKey
+
+private fun detailsKey(entry: LedgerEntry) = TransactionDetailsKey(entry.id, entry is Transfer)
+
+private val AccountChange.message: Int
+    get() = when (this) {
+        AccountChange.Added -> R.string.account_added
+        AccountChange.Deleted -> R.string.account_deleted
+        AccountChange.Archived -> R.string.account_archived
+    }
 
 private val CategoryChange.message: Int
     get() = when (this) {

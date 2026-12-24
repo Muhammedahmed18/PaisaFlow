@@ -12,9 +12,16 @@ data object CategoriesKey : NavKey
 @Serializable
 data class CategoryEditorKey(val id: Long?, val type: TransactionType) : NavKey
 
-/** [id] is null for a new transaction. */
 @Serializable
-data class TransactionEditorKey(val id: Long?) : NavKey
+data object AccountsKey : NavKey
+
+/** [id] is null for a new account. */
+@Serializable
+data class AccountEditorKey(val id: Long?) : NavKey
+
+/** [id] is null for a new entry. [isTransfer] says which kind the id belongs to. */
+@Serializable
+data class TransactionEditorKey(val id: Long?, val isTransfer: Boolean = false) : NavKey
 
 @Serializable
-data class TransactionDetailsKey(val id: Long) : NavKey
+data class TransactionDetailsKey(val id: Long, val isTransfer: Boolean = false) : NavKey

@@ -3,10 +3,11 @@ package com.paisaflow.app.data
 import com.paisaflow.app.data.db.PaisaFlowDatabase
 import com.paisaflow.app.data.repository.BudgetRepository
 import com.paisaflow.app.data.repository.CategoryRepository
-import com.paisaflow.app.data.repository.ProfileRepository
+import com.paisaflow.app.data.repository.AccountRepository
 import com.paisaflow.app.data.repository.TransactionRepository
 import com.paisaflow.app.domain.calculation.budgetStatus
 import com.paisaflow.app.domain.calculation.currentBalancePaisa
+import com.paisaflow.app.domain.calculation.totalOpeningPaisa
 import com.paisaflow.app.domain.model.TransactionDraft
 import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.period.DateRange
@@ -40,13 +41,13 @@ class LedgerCalculationTest {
     fun editsAndDeletionsFlowIntoBalanceAndBudget() = runTest {
         val categories = CategoryRepository(database, clock)
         val transactions = TransactionRepository(database, clock) { LocalDate.MAX }
-        val profile = ProfileRepository(database.profileDao(), clock)
+        val accounts = AccountRepository(database, clock)
         val budgets = BudgetRepository(database.budgetDao(), clock)
         val salary = categories.add("Salary", TransactionType.INCOME, "work", 0)
         val food = categories.add("Food", TransactionType.EXPENSE, "food", 0)
 
         suspend fun balance() = currentBalancePaisa(
-            profile.observeOpeningBalancePaisa().first(),
+            totalOpeningPaisa(accounts.observeAll().first()),
             transactions.observeAll().first(),
         )
 
@@ -59,7 +60,7 @@ class LedgerCalculationTest {
             )!!.spentPaisa
         }
 
-        profile.setOpeningBalancePaisa(1_000)
+        accounts.setFirstOpening(1_000)
         budgets.setLimitPaisa(december.minusMonths(2), 5_000)
         transactions.add(
             TransactionDraft(10_000, TransactionType.INCOME, salary, LocalDate.of(2026, 12, 1)),

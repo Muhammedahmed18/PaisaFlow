@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,7 +60,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.annotation.StringRes
 import com.paisaflow.app.R
+import com.paisaflow.app.domain.model.Account
+import com.paisaflow.app.domain.model.AccountIcon
+import com.paisaflow.app.ui.accounts.accountName
+import com.paisaflow.app.ui.accounts.drawableRes
 import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.money.AmountError
 import com.paisaflow.app.ui.components.AmountInputTransformation
@@ -70,23 +76,34 @@ import java.time.LocalTime
 @Composable
 fun TransactionEditorScreen(
     viewModel: TransactionEditorViewModel,
-    onClose: (saved: Boolean) -> Unit,
+    /** Gets the confirmation to show, or null when nothing was saved. */
+    onClose: (message: Int?) -> Unit,
     onAddCategory: (TransactionType) -> Unit,
+    onAddAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
     val isExpense = viewModel.type == TransactionType.EXPENSE
+    val isNew = viewModel.transactionId == null
+    val isTransfer = viewModel.isTransfer
     val title = stringResource(
-        if (viewModel.transactionId == null) R.string.transaction_add else R.string.transaction_edit,
+        when {
+            isTransfer -> if (isNew) R.string.transfer_add else R.string.transfer_edit
+            isNew -> R.string.transaction_add
+            else -> R.string.transaction_edit
+        },
     )
 
     FormSheet(
         title = title,
         hasUnsavedInput = { viewModel.hasUnsavedInput },
         isFinished = viewModel.isFinished,
-        onClose = { onClose(viewModel.isSaved) },
+        onClose = {
+            val message = if (isTransfer) R.string.transfer_saved else R.string.transaction_saved
+            onClose(message.takeIf { viewModel.isSaved })
+        },
         modifier = modifier,
     ) {
         if (!viewModel.isReady) {
@@ -98,21 +115,33 @@ fun TransactionEditorScreen(
             modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TypeToggle(viewModel.type, viewModel::changeType)
+            // A saved entry stays what it is: a transfer has no category, and the other way round.
+            if (isNew || !isTransfer) TypeToggle(viewModel, offerTransfer = isNew)
             AmountEntry(
                 viewModel.amount,
                 viewModel.amountError,
                 focusAtStart = viewModel.transactionId == null,
             )
-            Text(
-                stringResource(R.string.transaction_category),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.semantics { heading() },
-            )
-            CategoryChips(viewModel, onAddCategory)
-            if (viewModel.categoryMissing) {
-                Problem(stringResource(R.string.transaction_error_category))
+            if (!isTransfer) {
+                FieldHeading(R.string.account)
+                AccountChips(viewModel.accountChoices, viewModel.accountId, viewModel::changeAccount)
+                FieldHeading(R.string.transaction_category)
+                CategoryChips(viewModel, onAddCategory)
+                if (viewModel.categoryMissing) {
+                    Problem(stringResource(R.string.transaction_error_category))
+                }
+            } else {
+                FieldHeading(R.string.transfer_from)
+                AccountChips(viewModel.accountChoices, viewModel.accountId, viewModel::changeAccount)
+                if (viewModel.accountChoices.size < 2) {
+                    Text(stringResource(R.string.transfer_needs_two))
+                    TextButton(onClick = onAddAccount) { Text(stringResource(R.string.account_new)) }
+                } else {
+                    FieldHeading(R.string.transfer_to)
+                    AccountChips(viewModel.accountChoices, viewModel.toAccountId, viewModel::changeToAccount)
+                }
             }
+            if (viewModel.accountsMissing) Problem(stringResource(R.string.transaction_error_account))
             Row(
                 modifier = Modifier.height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -149,7 +178,11 @@ fun TransactionEditorScreen(
         ) {
             Text(
                 stringResource(
-                    if (isExpense) R.string.transaction_save_expense else R.string.transaction_save_income,
+                    when {
+                        isTransfer -> R.string.transaction_save_transfer
+                        isExpense -> R.string.transaction_save_expense
+                        else -> R.string.transaction_save_income
+                    },
                 ),
                 style = MaterialTheme.typography.titleMedium,
             )
@@ -174,32 +207,48 @@ fun TransactionEditorScreen(
     }
 }
 
-/** Expense or income. A tick as well as the colour marks the selected side. */
+/** Expense, income or transfer. A tick as well as the colour marks the selected one. */
 @Composable
-private fun TypeToggle(selected: TransactionType, onSelect: (TransactionType) -> Unit) {
+private fun TypeToggle(viewModel: TransactionEditorViewModel, offerTransfer: Boolean) {
+    // Null stands for a transfer.
+    val options = listOf(TransactionType.EXPENSE, TransactionType.INCOME) +
+        if (offerTransfer) listOf(null) else emptyList()
     Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        listOf(TransactionType.EXPENSE, TransactionType.INCOME).forEachIndexed { index, type ->
+        options.forEachIndexed { index, type ->
+            val selected = if (type == null) {
+                viewModel.isTransfer
+            } else {
+                !viewModel.isTransfer && viewModel.type == type
+            }
             ToggleButton(
-                checked = type == selected,
-                onCheckedChange = { onSelect(type) },
-                shapes = if (index == 0) {
-                    ButtonGroupDefaults.connectedLeadingButtonShapes()
-                } else {
-                    ButtonGroupDefaults.connectedTrailingButtonShapes()
+                checked = selected,
+                onCheckedChange = {
+                    if (type == null) viewModel.chooseTransfer() else viewModel.changeType(type)
                 },
+                shapes = when (index) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+                contentPadding = PaddingValues(horizontal = 8.dp),
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { role = Role.RadioButton },
             ) {
-                if (type == selected) {
+                if (selected) {
                     Icon(
                         painterResource(R.drawable.ic_check),
                         contentDescription = null,
-                        modifier = Modifier.padding(end = 8.dp).size(18.dp),
+                        modifier = Modifier.padding(end = 4.dp).size(18.dp),
                     )
                 }
                 Text(
                     stringResource(
-                        if (type == TransactionType.EXPENSE) R.string.type_expense else R.string.type_income,
+                        when (type) {
+                            TransactionType.EXPENSE -> R.string.type_expense
+                            TransactionType.INCOME -> R.string.type_income
+                            null -> R.string.type_transfer
+                        },
                     ),
+                    maxLines = 1,
                 )
             }
         }
@@ -313,6 +362,41 @@ private fun CategoryChips(
                     }
                 } else {
                     null
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FieldHeading(@StringRes text: Int) {
+    Text(
+        stringResource(text),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.semantics { heading() },
+    )
+}
+
+@Composable
+private fun AccountChips(accounts: List<Account>, selectedId: Long?, onSelect: (Long) -> Unit) {
+    FlowRow(
+        modifier = Modifier.selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        accounts.forEach { account ->
+            val selected = account.id == selectedId
+            FilterChip(
+                selected = selected,
+                onClick = { onSelect(account.id) },
+                label = { Text(accountName(account)) },
+                leadingIcon = {
+                    Icon(
+                        painterResource(
+                            if (selected) R.drawable.ic_check else AccountIcon.fromKey(account.icon).drawableRes,
+                        ),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
                 },
             )
         }

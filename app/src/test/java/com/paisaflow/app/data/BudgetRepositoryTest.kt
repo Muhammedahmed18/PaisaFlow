@@ -1,7 +1,6 @@
 package com.paisaflow.app.data
 
 import com.paisaflow.app.data.repository.BudgetRepository
-import com.paisaflow.app.data.repository.ProfileRepository
 import java.time.YearMonth
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -15,10 +14,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
-class BudgetAndProfileRepositoryTest {
+class BudgetRepositoryTest {
     private val database = inMemoryDatabase()
     private val budgets = BudgetRepository(database.budgetDao(), TestClock())
-    private val profile = ProfileRepository(database.profileDao(), TestClock())
 
     @After
     fun close() = database.close()
@@ -53,21 +51,6 @@ class BudgetAndProfileRepositoryTest {
     fun limitMustBeAboveZero() {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking { budgets.setLimitPaisa(YearMonth.of(2026, 1), 0) }
-        }
-    }
-
-    @Test
-    fun openingBalanceStartsAtZeroAndCanBeChanged() = runTest {
-        assertEquals(0L, profile.observeOpeningBalancePaisa().first())
-        profile.setOpeningBalancePaisa(5_000)
-        profile.setOpeningBalancePaisa(7_500)
-        assertEquals(7_500L, profile.observeOpeningBalancePaisa().first())
-    }
-
-    @Test
-    fun openingBalanceCannotBeNegative() {
-        assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { profile.setOpeningBalancePaisa(-1) }
         }
     }
 }

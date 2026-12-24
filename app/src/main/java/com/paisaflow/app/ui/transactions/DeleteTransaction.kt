@@ -11,8 +11,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.paisaflow.app.R
 import com.paisaflow.app.data.repository.TransactionRepository
+import com.paisaflow.app.data.repository.TransferRepository
+import com.paisaflow.app.domain.model.Account
 import com.paisaflow.app.domain.model.Category
+import com.paisaflow.app.domain.model.LedgerEntry
 import com.paisaflow.app.domain.model.Transaction
+import com.paisaflow.app.domain.model.Transfer
+import com.paisaflow.app.domain.money.formatPkr
 import com.paisaflow.app.domain.money.formatSignedPkr
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -21,16 +26,21 @@ import kotlinx.coroutines.launch
 /** Deletes from a list. A view model holds it, so that turning the phone does not stop it. */
 class TransactionDeleter(
     private val transactions: TransactionRepository,
+    private val transfers: TransferRepository,
     private val scope: CoroutineScope,
 ) {
     /** What to tell the user about the last delete, until [messageShown] is called. */
     var message by mutableStateOf<Int?>(null)
         private set
 
-    fun delete(id: Long) {
+    fun delete(entry: LedgerEntry) {
         scope.launch {
             message = try {
-                if (transactions.delete(id)) R.string.transaction_deleted else null
+                when (entry) {
+                    is Transaction ->
+                        R.string.transaction_deleted.takeIf { transactions.delete(entry.id) }
+                    is Transfer -> R.string.transfer_deleted.takeIf { transfers.delete(entry.id) }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -47,22 +57,37 @@ class TransactionDeleter(
 /** Asks before a transaction is deleted, naming it so that the wrong one is noticed. */
 @Composable
 fun DeleteTransactionDialog(
-    transaction: Transaction,
-    category: Category?,
+    entry: LedgerEntry,
+    categories: Map<Long, Category>,
+    accounts: Map<Long, Account>,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.transaction_delete_title)) },
-        text = {
+        title = {
             Text(
                 stringResource(
-                    R.string.transaction_delete_text,
-                    formatSignedPkr(transaction.amountPaisa, transaction.type),
-                    category?.name.orEmpty(),
-                    formatDate(transaction.date),
+                    if (entry is Transfer) R.string.transfer_delete_title else R.string.transaction_delete_title,
                 ),
+            )
+        },
+        text = {
+            Text(
+                when (entry) {
+                    is Transaction -> stringResource(
+                        R.string.transaction_delete_text,
+                        formatSignedPkr(entry.amountPaisa, entry.type),
+                        categories[entry.categoryId]?.name.orEmpty(),
+                        formatDate(entry.date),
+                    )
+                    is Transfer -> stringResource(
+                        R.string.transfer_delete_text,
+                        formatPkr(entry.amountPaisa),
+                        transferRoute(entry, accounts),
+                        formatDate(entry.date),
+                    )
+                },
             )
         },
         confirmButton = {

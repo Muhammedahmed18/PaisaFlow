@@ -2,14 +2,21 @@ package com.paisaflow.app.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.paisaflow.app.data.repository.AccountRepository
 import com.paisaflow.app.data.repository.CategoryRepository
-import com.paisaflow.app.data.repository.ProfileRepository
 import com.paisaflow.app.data.repository.TransactionRepository
+import com.paisaflow.app.data.repository.TransferRepository
+import com.paisaflow.app.domain.calculation.accountBalances
+import com.paisaflow.app.domain.calculation.countedInTotals
+import com.paisaflow.app.domain.calculation.totalOpeningPaisa
+import com.paisaflow.app.domain.model.Account
+import com.paisaflow.app.domain.model.LedgerEntry
+import com.paisaflow.app.domain.model.mergeNewestFirst
+import com.paisaflow.app.ui.accounts.AccountBalance
 import com.paisaflow.app.domain.calculation.Totals
-import com.paisaflow.app.domain.calculation.currentBalancePaisa
+import com.paisaflow.app.domain.calculation.totalBalancePaisa
 import com.paisaflow.app.domain.calculation.totalsOf
 import com.paisaflow.app.domain.model.Category
-import com.paisaflow.app.domain.model.Transaction
 import com.paisaflow.app.domain.period.DateRange
 import com.paisaflow.app.ui.transactions.TransactionDeleter
 import java.time.LocalDate
@@ -30,8 +37,11 @@ data class HomeUiState(
     val openingBalancePaisa: Long = 0,
     /** Income and expenses of the month [today] is in. */
     val month: Totals = Totals(0, 0),
-    val recent: List<Transaction> = emptyList(),
+    val recent: List<LedgerEntry> = emptyList(),
     val categories: Map<Long, Category> = emptyMap(),
+    val accounts: Map<Long, Account> = emptyMap(),
+    /** The active accounts, and any archived one that still holds money. */
+    val accountCards: List<AccountBalance> = emptyList(),
     val isLoading: Boolean = true,
     val loadFailed: Boolean = false,
 )
@@ -39,28 +49,36 @@ data class HomeUiState(
 class HomeViewModel(
     transactions: TransactionRepository,
     categories: CategoryRepository,
-    profile: ProfileRepository,
+    accounts: AccountRepository,
+    transfers: TransferRepository,
     private val currentDate: () -> LocalDate,
 ) : ViewModel() {
 
-    val deleter = TransactionDeleter(transactions, viewModelScope)
+    val deleter = TransactionDeleter(transactions, transfers, viewModelScope)
 
     private val today = MutableStateFlow(currentDate())
 
     val state: StateFlow<HomeUiState> = combine(
-        // The whole ledger, because the balance covers all of it.
+        // The whole ledger, because the balances cover all of it.
         transactions.observeAll(),
+        transfers.observeAll(),
         categories.observeAll(),
-        profile.observeOpeningBalancePaisa(),
+        accounts.observeAll(),
         today,
-    ) { all, categoryList, opening, date ->
+    ) { all, moves, categoryList, accountList, date ->
+        val opening = totalOpeningPaisa(accountList.filter { !it.excludeFromTotals })
+        val balances = accountBalances(accountList, all, moves)
         HomeUiState(
             today = date,
-            balancePaisa = currentBalancePaisa(opening, all),
+            balancePaisa = totalBalancePaisa(accountList, balances),
             openingBalancePaisa = opening,
-            month = totalsOf(all, DateRange.of(YearMonth.from(date))),
-            recent = all.take(RECENT_COUNT),
+            month = totalsOf(countedInTotals(all, accountList), DateRange.of(YearMonth.from(date))),
+            recent = mergeNewestFirst(all, moves).take(RECENT_COUNT),
             categories = categoryList.associateBy { it.id },
+            accounts = accountList.associateBy { it.id },
+            accountCards = accountList
+                .map { AccountBalance(it, balances.getValue(it.id)) }
+                .filter { !it.account.isArchived || it.balancePaisa != 0L },
             isLoading = false,
         )
     }

@@ -87,7 +87,12 @@ fun CategoryEditorScreen(
             SectionTitle(stringResource(R.string.category_colour))
             ColorPicker(viewModel.color, viewModel::changeColor)
             SectionTitle(stringResource(R.string.category_icon))
-            IconPicker(viewModel.icon, viewModel.color, viewModel::changeIcon)
+            IconPicker(
+                CategoryIcon.entries.map { IconChoice(it.key, it.drawableRes, it.labelRes) },
+                viewModel.icon,
+                viewModel.color,
+                viewModel::changeIcon,
+            )
             if (viewModel.categoryId != null) {
                 TextButton(onClick = { confirmRemove = true }, enabled = !viewModel.isBusy) {
                     Text(
@@ -196,7 +201,7 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun ColorPicker(selected: Int, onSelect: (Int) -> Unit) {
+internal fun ColorPicker(selected: Int, onSelect: (Int) -> Unit) {
     FlowRow(
         modifier = Modifier.selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -222,16 +227,18 @@ private fun ColorPicker(selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
+internal data class IconChoice(val key: String, val drawable: Int, val label: Int)
+
 @Composable
-private fun IconPicker(selected: String, color: Int, onSelect: (String) -> Unit) {
+internal fun IconPicker(choices: List<IconChoice>, selected: String, color: Int, onSelect: (String) -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     FlowRow(
         modifier = Modifier.selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        CategoryIcon.entries.forEach { icon ->
-            val label = stringResource(icon.labelRes)
+        choices.forEach { icon ->
+            val label = stringResource(icon.label)
             val isSelected = icon.key == selected
             Box(
                 modifier = Modifier
@@ -250,7 +257,7 @@ private fun IconPicker(selected: String, color: Int, onSelect: (String) -> Unit)
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painterResource(icon.drawableRes),
+                    painterResource(icon.drawable),
                     contentDescription = null,
                     tint = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
                 )

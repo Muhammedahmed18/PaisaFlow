@@ -49,7 +49,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.paisaflow.app.R
 import com.paisaflow.app.domain.model.Category
+import com.paisaflow.app.domain.model.LedgerEntry
 import com.paisaflow.app.domain.model.TransactionType
+import com.paisaflow.app.domain.model.listKey
+import com.paisaflow.app.ui.accounts.accountName
 import com.paisaflow.app.ui.categories.groupShape
 import java.time.LocalDate
 
@@ -57,7 +60,10 @@ import java.time.LocalDate
 fun HistoryScreen(
     viewModel: HistoryViewModel,
     onAdd: () -> Unit,
-    onOpen: (Long) -> Unit,
+    onOpen: (LedgerEntry) -> Unit,
+    /** An account to filter by on arrival, from a tap on Home. */
+    accountRequest: Long?,
+    onAccountRequestTaken: () -> Unit,
     snackbar: SnackbarHostState,
     onMessage: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -67,7 +73,14 @@ fun HistoryScreen(
     var pickingDates by rememberSaveable { mutableStateOf(false) }
 
     // The row held down, while the user is asked whether to delete it.
-    var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
+    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(accountRequest) {
+        if (accountRequest != null) {
+            viewModel.clearFilters()
+            viewModel.chooseAccount(accountRequest)
+            onAccountRequestTaken()
+        }
+    }
     val message = viewModel.deleter.message
     LaunchedEffect(message) {
         if (message != null) {
@@ -133,15 +146,15 @@ fun HistoryScreen(
             }
             state.days.forEach { day ->
                 item(key = "day-${day.date}") { DayHeading(day.date, state.today) }
-                itemsIndexed(day.transactions, key = { _, it -> it.id }) { index, transaction ->
-                    TransactionRow(
-                        transaction,
-                        state.categories[transaction.categoryId],
-                        groupShape(index, day.transactions.size),
-                        detail = transaction.note
-                            ?: transaction.time?.let { formatTime(it, is24Hour) },
-                        onClick = { onOpen(transaction.id) },
-                        onLongClick = { deleting = transaction.id },
+                itemsIndexed(day.entries, key = { _, it -> it.listKey }) { index, entry ->
+                    LedgerRow(
+                        entry,
+                        state.categories,
+                        state.accounts,
+                        groupShape(index, day.entries.size),
+                        detail = entry.note ?: entry.time?.let { formatTime(it, is24Hour) },
+                        onClick = { onOpen(entry) },
+                        onLongClick = { deleting = entry.listKey },
                     )
                 }
             }
@@ -157,13 +170,14 @@ fun HistoryScreen(
         )
     }
 
-    state.days.flatMap { it.transactions }.find { it.id == deleting }?.let { transaction ->
+    state.days.flatMap { it.entries }.find { it.listKey == deleting }?.let { entry ->
         DeleteTransactionDialog(
-            transaction = transaction,
-            category = state.categories[transaction.categoryId],
+            entry = entry,
+            categories = state.categories,
+            accounts = state.accounts,
             onConfirm = {
                 deleting = null
-                viewModel.deleter.delete(transaction.id)
+                viewModel.deleter.delete(entry)
             },
             onDismiss = { deleting = null },
         )
@@ -214,10 +228,32 @@ private fun Filters(state: HistoryUiState, viewModel: HistoryViewModel, onCustom
             TransactionType.INCOME to R.string.type_income,
         ).forEach { (type, label) ->
             FilterChip(
-                selected = choices.type == type,
+                selected = choices.type == type && !choices.transfersOnly,
                 onClick = { viewModel.chooseType(type) },
                 label = { Text(stringResource(label)) },
             )
+        }
+        val severalAccounts = state.accounts.size > 1
+        if (severalAccounts || choices.transfersOnly) {
+            FilterChip(
+                selected = choices.transfersOnly,
+                onClick = viewModel::chooseTransfers,
+                label = { Text(stringResource(R.string.type_transfer)) },
+            )
+        }
+        if (severalAccounts || choices.accountId != null) {
+            val account = state.accounts[choices.accountId]
+            MenuChip(
+                label = account?.let { accountName(it) } ?: stringResource(R.string.account),
+                selected = account != null,
+            ) { close ->
+                MenuItem(stringResource(R.string.history_all_accounts), close) {
+                    viewModel.chooseAccount(null)
+                }
+                state.accounts.values.forEach { option ->
+                    MenuItem(accountName(option), close) { viewModel.chooseAccount(option.id) }
+                }
+            }
         }
         val chosen = state.categories[choices.categoryId]
         MenuChip(

@@ -36,6 +36,7 @@ class TransactionRepository(
         requireValidAmount(draft.amountPaisa)
         return database.withWriteTransaction {
             requireUsableCategory(draft, currentCategoryId = null)
+            requireUsableAccount(draft.accountId, currentAccountId = null)
             requireNotFuture(draft.date, currentDate = null)
             val now = clock.millis()
             dao.insert(draft.toEntity(id = 0, createdAt = now, updatedAt = now))
@@ -48,6 +49,7 @@ class TransactionRepository(
         return database.withWriteTransaction {
             val current = dao.findById(id) ?: return@withWriteTransaction false
             requireUsableCategory(draft, current.categoryId)
+            requireUsableAccount(draft.accountId, current.accountId)
             requireNotFuture(draft.date, LocalDate.ofEpochDay(current.dateEpochDay))
             dao.update(draft.toEntity(id, current.createdAt, clock.millis()))
             true
@@ -77,6 +79,12 @@ class TransactionRepository(
         require(!category.isArchived || category.id == currentCategoryId) { "Category is archived" }
     }
 
+    private suspend fun requireUsableAccount(accountId: Long, currentAccountId: Long?) {
+        val account = database.accountDao().findById(accountId)
+        requireNotNull(account) { "Account does not exist" }
+        require(!account.isArchived || account.id == currentAccountId) { "Account is archived" }
+    }
+
     private fun Flow<List<TransactionEntity>>.toModels() = map { rows -> rows.map { it.toModel() } }
 }
 
@@ -85,6 +93,7 @@ private fun TransactionDraft.toEntity(id: Long, createdAt: Long, updatedAt: Long
     amountPaisa = amountPaisa,
     type = type,
     categoryId = categoryId,
+    accountId = accountId,
     dateEpochDay = date.toEpochDay(),
     minuteOfDay = time?.let { it.hour * 60 + it.minute },
     note = note?.trim()?.takeIf { it.isNotEmpty() },
@@ -97,6 +106,7 @@ private fun TransactionEntity.toModel() = Transaction(
     amountPaisa = amountPaisa,
     type = type,
     categoryId = categoryId,
+    accountId = accountId,
     date = LocalDate.ofEpochDay(dateEpochDay),
     time = minuteOfDay?.let { LocalTime.of(it / 60, it % 60) },
     note = note,

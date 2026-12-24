@@ -1,12 +1,17 @@
 package com.paisaflow.app.ui.transactions
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -14,26 +19,78 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.paisaflow.app.R
+import com.paisaflow.app.domain.model.Account
 import com.paisaflow.app.domain.model.Category
+import com.paisaflow.app.domain.model.LedgerEntry
 import com.paisaflow.app.domain.model.Transaction
 import com.paisaflow.app.domain.model.TransactionType
+import com.paisaflow.app.domain.model.Transfer
+import com.paisaflow.app.domain.money.formatPkr
 import com.paisaflow.app.domain.money.formatSignedPkr
+import com.paisaflow.app.ui.accounts.accountName
 import com.paisaflow.app.ui.categories.CategoryTile
 
-/** One transaction in a list; [detail] is the line under the category's name. */
+/** "Bank to Cash". */
 @Composable
-internal fun TransactionRow(
-    transaction: Transaction,
-    category: Category?,
+fun transferRoute(transfer: Transfer, accounts: Map<Long, Account>): String = stringResource(
+    R.string.transfer_route,
+    accountName(accounts[transfer.fromAccountId]),
+    accountName(accounts[transfer.toAccountId]),
+)
+
+/** The tile that stands for a transfer where a transaction shows its category's. */
+@Composable
+fun TransferTile(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(14.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_transfer),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+/**
+ * One entry in a list; [detail] is the line under the title. A transaction also names its account
+ * there once the user has more than one.
+ */
+@Composable
+internal fun LedgerRow(
+    entry: LedgerEntry,
+    categories: Map<Long, Category>,
+    accounts: Map<Long, Account>,
     shape: Shape,
     detail: String?,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
+    val category = (entry as? Transaction)?.let { categories[it.categoryId] }
+    val title: String
+    val subtitle: String?
+    when (entry) {
+        is Transaction -> {
+            title = category?.name.orEmpty()
+            val account = accounts[entry.accountId].takeIf { accounts.size > 1 }
+            subtitle = listOfNotNull(account?.let { accountName(it) }, detail)
+                .joinToString(" · ")
+                .ifEmpty { null }
+        }
+        is Transfer -> {
+            title = transferRoute(entry, accounts)
+            subtitle = detail
+        }
+    }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = shape,
@@ -51,12 +108,12 @@ internal fun TransactionRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            category?.let { CategoryTile(it.icon, it.color) }
+            if (entry is Transfer) TransferTile() else category?.let { CategoryTile(it.icon, it.color) }
             Column(modifier = Modifier.weight(1f)) {
-                Text(category?.name.orEmpty(), style = MaterialTheme.typography.titleMedium)
-                if (detail != null) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                if (subtitle != null) {
                     Text(
-                        detail,
+                        subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -66,16 +123,24 @@ internal fun TransactionRow(
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    formatSignedPkr(transaction.amountPaisa, transaction.type),
+                    if (entry is Transaction) {
+                        formatSignedPkr(entry.amountPaisa, entry.type)
+                    } else {
+                        formatPkr(entry.amountPaisa)
+                    },
                     style = MaterialTheme.typography.titleMedium,
-                    color = amountColor(transaction.type),
+                    color = if (entry is Transaction) {
+                        amountColor(entry.type)
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                 )
                 Text(
                     stringResource(
-                        if (transaction.type == TransactionType.EXPENSE) {
-                            R.string.type_expense
-                        } else {
-                            R.string.type_income
+                        when {
+                            entry !is Transaction -> R.string.type_transfer
+                            entry.type == TransactionType.EXPENSE -> R.string.type_expense
+                            else -> R.string.type_income
                         },
                     ),
                     style = MaterialTheme.typography.labelSmall,

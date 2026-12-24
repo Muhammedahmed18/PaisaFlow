@@ -4,10 +4,15 @@ import com.paisaflow.app.R
 import com.paisaflow.app.data.TestClock
 import com.paisaflow.app.data.inMemoryDatabase
 import com.paisaflow.app.data.repository.CategoryRepository
-import com.paisaflow.app.data.repository.ProfileRepository
+import com.paisaflow.app.data.repository.AccountRepository
+import com.paisaflow.app.data.repository.TransferRepository
+import com.paisaflow.app.data.setFirstOpening
 import com.paisaflow.app.data.repository.TransactionRepository
 import com.paisaflow.app.domain.calculation.Totals
+import com.paisaflow.app.domain.model.FIRST_ACCOUNT_ID
 import com.paisaflow.app.domain.model.TransactionDraft
+import com.paisaflow.app.domain.model.Transfer
+import com.paisaflow.app.domain.model.TransferDraft
 import com.paisaflow.app.domain.model.TransactionType.EXPENSE
 import com.paisaflow.app.domain.model.TransactionType.INCOME
 import java.time.LocalDate
@@ -35,7 +40,8 @@ class HomeViewModelTest {
     private val database = inMemoryDatabase()
     private val categories = CategoryRepository(database, TestClock())
     private val transactions = TransactionRepository(database, TestClock()) { today }
-    private val profile = ProfileRepository(database.profileDao(), TestClock())
+    private val accounts = AccountRepository(database, TestClock())
+    private val transfers = TransferRepository(database, TestClock()) { today }
     private var food = 0L
     private var salary = 0L
 
@@ -54,7 +60,7 @@ class HomeViewModelTest {
         database.close()
     }
 
-    private fun viewModel() = HomeViewModel(transactions, categories, profile) { today }
+    private fun viewModel() = HomeViewModel(transactions, categories, accounts, transfers) { today }
 
     private fun HomeViewModel.await(condition: (HomeUiState) -> Boolean): HomeUiState = runBlocking {
         withTimeout(5_000) { state.first { !it.isLoading && condition(it) } }
@@ -68,7 +74,7 @@ class HomeViewModelTest {
 
     @Test
     fun emptyLedgerShowsOnlyTheOpeningBalance() {
-        runBlocking { profile.setOpeningBalancePaisa(2_500_000) }
+        runBlocking { accounts.setFirstOpening(2_500_000) }
 
         val state = viewModel().await { true }
 
@@ -81,7 +87,7 @@ class HomeViewModelTest {
     @Test
     fun balanceCoversEverythingAndTotalsCoverOnlyThisMonth() {
         runBlocking {
-            profile.setOpeningBalancePaisa(1_000)
+            accounts.setFirstOpening(1_000)
             add(50_000, LocalDate.of(2026, 11, 30), income = true)
             add(7_000, LocalDate.of(2026, 11, 30))
             add(20_000, LocalDate.of(2026, 12, 1), income = true)
@@ -120,7 +126,7 @@ class HomeViewModelTest {
         val model = viewModel()
         model.await { it.recent.size == 1 }
 
-        model.deleter.delete(id)
+        model.deleter.delete(model.await { true }.recent.single { it.id == id })
         val state = model.await { it.recent.isEmpty() }
 
         assertEquals(0, state.balancePaisa)
@@ -142,5 +148,38 @@ class HomeViewModelTest {
         assertEquals(Totals(0, 0), state.month)
         assertEquals(-900, state.balancePaisa)
         assertEquals(1, state.recent.size)
+    }
+
+    @Test
+    fun transfersMoveMoneyWithoutTouchingTheTotalsAndShowInRecent() {
+        val bank = runBlocking {
+            accounts.setFirstOpening(1_000)
+            accounts.add("Bank", "bank", 1, 5_000)
+        }
+        runBlocking { transfers.add(TransferDraft(2_000, bank, FIRST_ACCOUNT_ID, today)) }
+
+        val state = viewModel().await { it.recent.size == 1 }
+
+        assertEquals(6_000, state.balancePaisa)
+        assertEquals(Totals(0, 0), state.month)
+        assertEquals(listOf(3_000L, 3_000L), state.accountCards.map { it.balancePaisa })
+        assertTrue(state.recent.single() is Transfer)
+    }
+
+    @Test
+    fun anAccountLeftOutCountsNeitherInTheBalanceNorInIncomeOrExpenses() {
+        runBlocking {
+            val savings = accounts.add("Savings", "savings", 1, excludeFromTotals = true)
+            add(20_000, today, income = true)
+            transactions.add(TransactionDraft(7_000, INCOME, salary, today, accountId = savings))
+            transactions.add(TransactionDraft(1_000, EXPENSE, food, today, accountId = savings))
+        }
+
+        val state = viewModel().await { true }
+
+        assertEquals(Totals(20_000, 0), state.month)
+        assertEquals(20_000, state.balancePaisa)
+        // Its own card still shows what is in it.
+        assertEquals(listOf(20_000L, 6_000L), state.accountCards.map { it.balancePaisa })
     }
 }
