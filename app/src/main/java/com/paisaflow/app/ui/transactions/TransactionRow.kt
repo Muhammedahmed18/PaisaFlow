@@ -35,6 +35,7 @@ import com.paisaflow.app.domain.money.formatSignedMoney
 import com.paisaflow.app.ui.accounts.accountName
 import com.paisaflow.app.ui.categories.CategoryTile
 import com.paisaflow.app.ui.components.LocalCurrency
+import com.paisaflow.app.ui.components.isLargeText
 
 /** "Bank to Cash". */
 @Composable
@@ -93,6 +94,35 @@ internal fun LedgerRow(
             subtitle = detail
         }
     }
+    val large = isLargeText()
+    val amount = @Composable {
+        Column(horizontalAlignment = if (large) Alignment.Start else Alignment.End) {
+            Text(
+                if (entry is Transaction) {
+                    formatSignedMoney(entry.amountPaisa, entry.type, currency)
+                } else {
+                    formatMoney(entry.amountPaisa, currency)
+                },
+                style = MaterialTheme.typography.titleMedium,
+                color = if (entry is Transaction) {
+                    amountColor(entry.type)
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
+            Text(
+                stringResource(
+                    when {
+                        entry !is Transaction -> R.string.type_transfer
+                        entry.type == TransactionType.EXPENSE -> R.string.type_expense
+                        else -> R.string.type_income
+                    },
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = shape,
@@ -122,33 +152,10 @@ internal fun LedgerRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                // With large text the amount goes under the title, which it would otherwise crush.
+                if (large) amount()
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    if (entry is Transaction) {
-                        formatSignedMoney(entry.amountPaisa, entry.type, currency)
-                    } else {
-                        formatMoney(entry.amountPaisa, currency)
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (entry is Transaction) {
-                        amountColor(entry.type)
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                )
-                Text(
-                    stringResource(
-                        when {
-                            entry !is Transaction -> R.string.type_transfer
-                            entry.type == TransactionType.EXPENSE -> R.string.type_expense
-                            else -> R.string.type_income
-                        },
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            if (!large) amount()
         }
     }
 }

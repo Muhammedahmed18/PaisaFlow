@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -60,6 +59,7 @@ import com.paisaflow.app.ui.accounts.AccountTile
 import com.paisaflow.app.ui.accounts.accountName
 import com.paisaflow.app.ui.categories.groupShape
 import com.paisaflow.app.ui.components.LocalCurrency
+import com.paisaflow.app.ui.components.isLargeText
 import com.paisaflow.app.ui.transactions.DeleteTransactionDialog
 import com.paisaflow.app.ui.transactions.LedgerRow
 import com.paisaflow.app.ui.transactions.amountColor
@@ -67,8 +67,6 @@ import com.paisaflow.app.ui.transactions.formatDayHeading
 import com.paisaflow.app.ui.transactions.formatTime
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-
-private const val LARGE_TEXT = 1.3f
 
 @Composable
 fun HomeScreen(
@@ -286,7 +284,7 @@ private fun MonthCards(state: HomeUiState) {
         )
     }
     // With large text, side by side is too narrow for the figures.
-    if (LocalDensity.current.fontScale >= LARGE_TEXT) {
+    if (isLargeText()) {
         Column(
             modifier = Modifier.padding(top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

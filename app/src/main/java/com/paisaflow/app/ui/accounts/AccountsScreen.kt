@@ -34,6 +34,7 @@ import com.paisaflow.app.domain.money.formatMoney
 import com.paisaflow.app.ui.categories.ScreenHeader
 import com.paisaflow.app.ui.categories.groupShape
 import com.paisaflow.app.ui.components.LocalCurrency
+import com.paisaflow.app.ui.components.isLargeText
 
 @Composable
 fun AccountsScreen(
@@ -110,6 +111,10 @@ private fun AccountRow(
     action: @Composable () -> Unit = {},
 ) {
     val currency = LocalCurrency.current
+    val large = isLargeText()
+    val balance = @Composable {
+        Text(formatMoney(item.balancePaisa, currency), style = MaterialTheme.typography.titleMedium)
+    }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = shape,
@@ -142,8 +147,10 @@ private fun AccountRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                // With large text the balance goes under the name, which it would otherwise crush.
+                if (large) balance()
             }
-            Text(formatMoney(item.balancePaisa, currency), style = MaterialTheme.typography.titleMedium)
+            if (!large) balance()
             action()
         }
     }

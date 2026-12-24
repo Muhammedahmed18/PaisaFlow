@@ -7,9 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -57,6 +55,7 @@ import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.money.formatMoney
 import com.paisaflow.app.domain.period.DateRange
 import com.paisaflow.app.ui.components.LocalCurrency
+import com.paisaflow.app.ui.components.ToggleRow
 import com.paisaflow.app.ui.transactions.DateRangeDialog
 import com.paisaflow.app.ui.transactions.amountColor
 import com.paisaflow.app.ui.transactions.formatDate
@@ -157,11 +156,7 @@ private fun PeriodToggle(
     onLastMonth: () -> Unit,
     onCustom: () -> Unit,
 ) {
-    // All as tall as the tallest, which matters when large text makes a label wrap.
-    Row(
-        modifier = Modifier.height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
+    ToggleRow { button ->
         InsightsPeriod.entries.forEach { period ->
             val selected = period == chosen
             ToggleButton(
@@ -180,9 +175,7 @@ private fun PeriodToggle(
                     InsightsPeriod.CUSTOM -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                 },
                 contentPadding = PaddingValues(horizontal = 8.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
+                modifier = button
                     .heightIn(min = 48.dp)
                     .semantics { role = Role.RadioButton },
             ) {

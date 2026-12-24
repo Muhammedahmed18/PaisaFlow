@@ -1,6 +1,8 @@
 package com.paisaflow.app.ui.transactions
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -16,6 +18,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.paisaflow.app.R
 import java.time.LocalDate
@@ -57,7 +60,8 @@ fun PickDateDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     ) {
-        DatePicker(state)
+        // Scrolls where the screen is too short for the whole calendar, as in landscape.
+        DatePicker(state, modifier = Modifier.verticalScroll(rememberScrollState()))
     }
 }
 

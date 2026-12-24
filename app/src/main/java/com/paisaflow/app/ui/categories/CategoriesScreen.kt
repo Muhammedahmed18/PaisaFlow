@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.paisaflow.app.R
 import com.paisaflow.app.domain.model.Category
 import com.paisaflow.app.domain.model.TransactionType
+import com.paisaflow.app.ui.components.ToggleRow
 
 @Composable
 fun CategoriesScreen(
@@ -189,7 +190,7 @@ fun CategoriesContent(
 /** Expense or income, as a connected pair of toggle buttons. */
 @Composable
 private fun TypeSelector(selected: TransactionType, onSelect: (TransactionType) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+    ToggleRow { button ->
         listOf(TransactionType.EXPENSE, TransactionType.INCOME).forEachIndexed { index, type ->
             ToggleButton(
                 checked = type == selected,
@@ -199,7 +200,7 @@ private fun TypeSelector(selected: TransactionType, onSelect: (TransactionType) 
                 } else {
                     ButtonGroupDefaults.connectedTrailingButtonShapes()
                 },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { role = Role.RadioButton },
+                modifier = button.heightIn(min = 48.dp).semantics { role = Role.RadioButton },
             ) {
                 // A tick as well as the colour marks the selected side.
                 if (type == selected) {

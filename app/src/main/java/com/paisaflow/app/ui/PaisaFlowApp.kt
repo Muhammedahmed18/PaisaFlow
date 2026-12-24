@@ -3,6 +3,7 @@ package com.paisaflow.app.ui
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -25,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -139,7 +141,18 @@ fun PaisaFlowApp(
                             onClick = { backStack.switchTopLevel(destination, start) },
                             // The visible label names the item, so the icon is decorative.
                             icon = { Icon(painterResource(destination.iconRes), contentDescription = null) },
-                            label = { Text(stringResource(destination.labelRes)) },
+                            label = {
+                                // Shrinks rather than breaking a word in two with large text.
+                                Text(
+                                    stringResource(destination.labelRes),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    autoSize = TextAutoSize.StepBased(
+                                        minFontSize = 9.sp,
+                                        maxFontSize = MaterialTheme.typography.labelMedium.fontSize,
+                                    ),
+                                )
+                            },
                         )
                     }
                 }

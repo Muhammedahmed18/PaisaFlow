@@ -72,6 +72,7 @@ import com.paisaflow.app.ui.components.AmountInputTransformation
 import com.paisaflow.app.ui.components.AmountOutputTransformation
 import com.paisaflow.app.ui.components.FormSheet
 import com.paisaflow.app.ui.components.LocalCurrency
+import com.paisaflow.app.ui.components.ToggleRow
 import java.time.LocalTime
 
 @Composable
@@ -214,7 +215,7 @@ private fun TypeToggle(viewModel: TransactionEditorViewModel, offerTransfer: Boo
     // Null stands for a transfer.
     val options = listOf(TransactionType.EXPENSE, TransactionType.INCOME) +
         if (offerTransfer) listOf(null) else emptyList()
-    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+    ToggleRow { button ->
         options.forEachIndexed { index, type ->
             val selected = if (type == null) {
                 viewModel.isTransfer
@@ -232,7 +233,7 @@ private fun TypeToggle(viewModel: TransactionEditorViewModel, offerTransfer: Boo
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
                 contentPadding = PaddingValues(horizontal = 8.dp),
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { role = Role.RadioButton },
+                modifier = button.heightIn(min = 48.dp).semantics { role = Role.RadioButton },
             ) {
                 if (selected) {
                     Icon(

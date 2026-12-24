@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.runtime.LaunchedEffect
+import com.paisaflow.app.ui.components.ToggleRow
 import com.paisaflow.app.ui.data.ExportViewModel
 import java.time.LocalDate
 import androidx.compose.foundation.clickable
@@ -218,7 +219,7 @@ private fun AppearanceSetting(viewModel: SettingsViewModel) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     SettingsCard {
         Text(stringResource(R.string.theme_title), style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        ToggleRow { button ->
             ThemePreference.entries.forEachIndexed { index, option ->
                 val selected = option == settings?.theme
                 ToggleButton(
@@ -231,8 +232,7 @@ private fun AppearanceSetting(viewModel: SettingsViewModel) {
                         else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                     },
                     contentPadding = PaddingValues(horizontal = 8.dp),
-                    modifier = Modifier
-                        .weight(1f)
+                    modifier = button
                         .heightIn(min = 48.dp)
                         .semantics { role = Role.RadioButton },
                 ) {
