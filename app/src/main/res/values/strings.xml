@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">PaisaFlow</string>
+    <string name="destination_home">Home</string>
+    <string name="destination_history">History</string>
+    <string name="destination_insights">Insights</string>
+    <string name="destination_settings">Settings</string>
+</resources>
