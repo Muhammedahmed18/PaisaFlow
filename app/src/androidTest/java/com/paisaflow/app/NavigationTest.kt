@@ -13,7 +13,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class NavigationTest {
 
-    @get:Rule
+    @get:Rule(order = 0)
+    val skipOnboarding = SkipOnboarding()
+
+    @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 
     private fun tab(labelRes: Int) =

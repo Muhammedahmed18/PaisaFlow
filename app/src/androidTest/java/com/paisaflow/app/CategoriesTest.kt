@@ -23,7 +23,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CategoriesTest {
 
-    @get:Rule
+    @get:Rule(order = 0)
+    val skipOnboarding = SkipOnboarding()
+
+    @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 
     private fun text(id: Int, vararg args: Any) = compose.activity.getString(id, *args)

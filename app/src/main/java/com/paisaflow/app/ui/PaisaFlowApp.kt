@@ -61,6 +61,7 @@ import com.paisaflow.app.ui.navigation.TransactionEditorKey
 import com.paisaflow.app.ui.navigation.bottomSheetEntry
 import com.paisaflow.app.ui.navigation.switchTopLevel
 import com.paisaflow.app.ui.settings.SettingsScreen
+import com.paisaflow.app.ui.settings.SettingsViewModel
 import com.paisaflow.app.ui.transactions.HistoryScreen
 import com.paisaflow.app.ui.transactions.HistoryViewModel
 import com.paisaflow.app.ui.transactions.TransactionDetailsScreen
@@ -164,6 +165,7 @@ fun PaisaFlowApp(
                             onMessage = ::confirm,
                         )
                         TopLevelDestination.Settings -> SettingsScreen(
+                            viewModel = viewModel { SettingsViewModel(container.preferences) },
                             onOpenAccounts = { open(key, AccountsKey) },
                             onOpenCategories = { open(key, CategoriesKey) },
                         )

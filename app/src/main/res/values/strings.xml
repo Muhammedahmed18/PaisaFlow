@@ -203,4 +203,21 @@
     <string name="insights_empty_ledger">Add your income and expenses to see how they compare and where your money goes.</string>
     <string name="insights_empty_period">There is no income or expense in these dates. Choose other dates or add a transaction.</string>
     <string name="insights_left_out">Accounts you left out of the totals are not counted here.</string>
+    <string name="onboarding_title">Welcome to PaisaFlow</string>
+    <string name="onboarding_text">Track what you earn and spend in rupees. Your records stay on this phone, with no sign-in and no internet.</string>
+    <string name="onboarding_question">How much money is in your %1$s account now?</string>
+    <string name="onboarding_help">This is your starting balance, not income. Leave it empty to start from zero. You can change it, and add more accounts, under Settings.</string>
+    <string name="onboarding_start">Get started</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="theme_title">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_help">System follows your phone\'s setting.</string>
+    <string name="settings_about">About</string>
+    <string name="about_currency">Currency</string>
+    <string name="about_currency_value">Pakistani rupee (Rs)</string>
+    <string name="about_data">Your data</string>
+    <string name="about_data_value">Stored only on this phone. There is no backup yet, so uninstalling the app or clearing its storage erases your records.</string>
+    <string name="about_version">Version</string>
 </resources>
