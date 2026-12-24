@@ -1,6 +1,29 @@
-# PaisaFlow
+<p align="center">
+  <img src="docs/icon.svg" width="168" height="168" alt="PaisaFlow app icon">
+</p>
 
-**Take control of your money.** PaisaFlow is an offline-first personal finance app for Android, built with Kotlin and Jetpack Compose. It tracks what you earn and spend, shows where the money goes, and keeps every record on your phone.
+<h1 align="center">PaisaFlow</h1>
+
+<h3 align="center">Your money. Your records. Your phone.</h3>
+
+<p align="center">
+An offline-first Android personal finance app built with <b>Kotlin</b> and <b>Material 3 Expressive</b>.<br>
+Track what you earn and spend, see where it goes, and keep every record on your device.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Release-v1.1.0-007ec6" alt="Release v1.1.0">
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3ddc84?logo=android&logoColor=white" alt="Android 8.0 and later">
+  <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?logo=kotlin&logoColor=white" alt="Kotlin and Jetpack Compose">
+  <img src="https://img.shields.io/badge/Offline-first-00695a" alt="Offline first">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Muhammedahmed18/PaisaFlow/releases/latest">Download latest APK</a> ·
+  <a href="#features">Explore features</a> ·
+  <a href="#screenshots">View screenshots</a> ·
+  <a href="https://github.com/Muhammedahmed18/PaisaFlow/issues">Report an issue</a>
+</p>
 
 ## Screenshots
 
