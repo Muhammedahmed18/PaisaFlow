@@ -204,7 +204,7 @@
     <string name="insights_empty_period">There is no income or expense in these dates. Choose other dates or add a transaction.</string>
     <string name="insights_left_out">Accounts you left out of the totals are not counted here.</string>
     <string name="onboarding_title">Welcome to PaisaFlow</string>
-    <string name="onboarding_text">Track what you earn and spend in rupees. Your records stay on this phone, with no sign-in and no internet.</string>
+    <string name="onboarding_text">Track what you earn and spend. Your records stay on this phone, with no sign-in and no internet.</string>
     <string name="onboarding_question">How much money is in your %1$s account now?</string>
     <string name="onboarding_help">This is your starting balance, not income. Leave it empty to start from zero. You can change it, and add more accounts, under Settings.</string>
     <string name="onboarding_start">Get started</string>
@@ -215,9 +215,20 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_help">System follows your phone\'s setting.</string>
     <string name="settings_about">About</string>
-    <string name="about_currency">Currency</string>
-    <string name="about_currency_value">Pakistani rupee (Rs)</string>
     <string name="about_data">Your data</string>
     <string name="about_data_value">Stored only on this phone. There is no backup yet, so uninstalling the app or clearing its storage erases your records.</string>
     <string name="about_version">Version</string>
+    <string name="onboarding_currency">Which currency do you use?</string>
+    <string name="currency_title">Currency</string>
+    <string name="currency_help">Changes the symbol only. Amounts are not converted.</string>
+    <string name="currency_pkr">PKR (Rs)</string>
+    <string name="currency_usd">USD ($)</string>
+    <string name="currency_eur">EUR (€)</string>
+    <string name="currency_gbp">GBP (£)</string>
+    <string name="currency_aed">AED (UAE dirham)</string>
+    <string name="currency_sar">SAR (Saudi riyal)</string>
+    <string name="pure_black_title">Pure black</string>
+    <string name="pure_black_help">Black background in the dark theme, for AMOLED screens.</string>
+    <string name="wallpaper_title">Dynamic colour</string>
+    <string name="wallpaper_help">Take the app\'s colours from your wallpaper.</string>
 </resources>

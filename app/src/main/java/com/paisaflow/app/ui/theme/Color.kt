@@ -4,7 +4,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-// Fixed teal-green palette from the approved screen mock-ups. Dynamic colour is deliberately not used.
+// The default teal-green palette from the approved screen mock-ups. Wallpaper colours are optional.
 
 internal val LightColors = lightColorScheme(
     primary = Color(0xFF00695A),

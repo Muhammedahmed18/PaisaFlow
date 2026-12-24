@@ -1,13 +1,14 @@
 package com.paisaflow.app.domain
 
+import com.paisaflow.app.domain.model.Currency
 import com.paisaflow.app.domain.model.MAX_TRANSACTION_PAISA
 import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.money.AmountError
 import com.paisaflow.app.domain.money.AmountParseResult
 import com.paisaflow.app.domain.money.MAX_AMOUNT_PAISA
-import com.paisaflow.app.domain.money.formatPkr
+import com.paisaflow.app.domain.money.formatMoney
 import com.paisaflow.app.domain.money.formatPkrForInput
-import com.paisaflow.app.domain.money.formatSignedPkr
+import com.paisaflow.app.domain.money.formatSignedMoney
 import com.paisaflow.app.domain.money.parsePkr
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -84,14 +85,14 @@ class PkrAmountTest {
 
     @Test
     fun formatsWithPaisaOnlyWhenPresent() {
-        assertEquals("Rs 0", formatPkr(0))
-        assertEquals("Rs 0.05", formatPkr(5))
-        assertEquals("Rs 999", formatPkr(99_900))
-        assertEquals("Rs 1,000", formatPkr(100_000))
-        assertEquals("Rs 1,234,567.50", formatPkr(123_456_750))
-        assertEquals("− Rs 500", formatPkr(-50_000))
-        assertEquals("− Rs 0.01", formatPkr(-1))
-        assertEquals("− Rs 92,233,720,368,547,758.08", formatPkr(Long.MIN_VALUE))
+        assertEquals("Rs 0", formatMoney(0, Currency.PKR))
+        assertEquals("Rs 0.05", formatMoney(5, Currency.PKR))
+        assertEquals("Rs 999", formatMoney(99_900, Currency.PKR))
+        assertEquals("Rs 1,000", formatMoney(100_000, Currency.PKR))
+        assertEquals("Rs 1,234,567.50", formatMoney(123_456_750, Currency.PKR))
+        assertEquals("− Rs 500", formatMoney(-50_000, Currency.PKR))
+        assertEquals("− Rs 0.01", formatMoney(-1, Currency.PKR))
+        assertEquals("− Rs 92,233,720,368,547,758.08", formatMoney(Long.MIN_VALUE, Currency.PKR))
     }
 
     @Test
@@ -100,7 +101,7 @@ class PkrAmountTest {
         try {
             for (tag in listOf("de-DE", "ar-EG", "ur-PK")) {
                 Locale.setDefault(Locale.forLanguageTag(tag))
-                assertEquals("Rs 1,234.50", formatPkr(123_450))
+                assertEquals("Rs 1,234.50", formatMoney(123_450, Currency.PKR))
             }
         } finally {
             Locale.setDefault(original)
@@ -109,8 +110,8 @@ class PkrAmountTest {
 
     @Test
     fun signsAmountsByType() {
-        assertEquals("+ Rs 850", formatSignedPkr(85_000, TransactionType.INCOME))
-        assertEquals("− Rs 850", formatSignedPkr(85_000, TransactionType.EXPENSE))
+        assertEquals("+ Rs 850", formatSignedMoney(85_000, TransactionType.INCOME, Currency.PKR))
+        assertEquals("− Rs 850", formatSignedMoney(85_000, TransactionType.EXPENSE, Currency.PKR))
     }
 
     @Test
@@ -119,5 +120,12 @@ class PkrAmountTest {
         for (paisa in listOf(1L, 10, 99, 100, 101, 100_000, MAX_AMOUNT_PAISA)) {
             assertPaisa(paisa, formatPkrForInput(paisa))
         }
+    }
+
+    @Test
+    fun formatsWithTheChosenCurrency() {
+        assertEquals("$1,234.50", formatMoney(123_450, Currency.USD))
+        assertEquals("− AED 5", formatMoney(-500, Currency.AED))
+        assertEquals("+ €7", formatSignedMoney(700, TransactionType.INCOME, Currency.EUR))
     }
 }

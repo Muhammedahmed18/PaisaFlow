@@ -30,10 +30,11 @@ import com.paisaflow.app.domain.model.LedgerEntry
 import com.paisaflow.app.domain.model.Transaction
 import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.model.Transfer
-import com.paisaflow.app.domain.money.formatPkr
-import com.paisaflow.app.domain.money.formatSignedPkr
+import com.paisaflow.app.domain.money.formatMoney
+import com.paisaflow.app.domain.money.formatSignedMoney
 import com.paisaflow.app.ui.accounts.accountName
 import com.paisaflow.app.ui.categories.CategoryTile
+import com.paisaflow.app.ui.components.LocalCurrency
 
 /** "Bank to Cash". */
 @Composable
@@ -75,6 +76,7 @@ internal fun LedgerRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
+    val currency = LocalCurrency.current
     val category = (entry as? Transaction)?.let { categories[it.categoryId] }
     val title: String
     val subtitle: String?
@@ -124,9 +126,9 @@ internal fun LedgerRow(
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     if (entry is Transaction) {
-                        formatSignedPkr(entry.amountPaisa, entry.type)
+                        formatSignedMoney(entry.amountPaisa, entry.type, currency)
                     } else {
-                        formatPkr(entry.amountPaisa)
+                        formatMoney(entry.amountPaisa, currency)
                     },
                     style = MaterialTheme.typography.titleMedium,
                     color = if (entry is Transaction) {

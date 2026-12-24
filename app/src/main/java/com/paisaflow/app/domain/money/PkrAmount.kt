@@ -1,5 +1,6 @@
 package com.paisaflow.app.domain.money
 
+import com.paisaflow.app.domain.model.Currency
 import com.paisaflow.app.domain.model.MAX_TRANSACTION_PAISA
 import com.paisaflow.app.domain.model.TransactionType
 import java.math.BigDecimal
@@ -45,20 +46,20 @@ fun parsePkr(input: String, allowZero: Boolean = false): AmountParseResult {
 private fun invalid(error: AmountError) = AmountParseResult.Invalid(error)
 
 /** "Rs 1,234,567.50". Paisa are hidden when zero, and a negative amount starts with "− ". */
-fun formatPkr(paisa: Long): String {
+fun formatMoney(paisa: Long, currency: Currency): String {
     val (rupees, fraction) = split(paisa)
     val sign = if (paisa < 0) "− " else ""
-    return "${sign}Rs ${groupAmountInput(rupees)}$fraction"
+    return "$sign${currency.prefix}${groupAmountInput(rupees)}$fraction"
 }
 
 /** A transaction's amount with the sign its type gives it: "+ Rs 500" or "− Rs 500". */
-fun formatSignedPkr(amountPaisa: Long, type: TransactionType): String {
+fun formatSignedMoney(amountPaisa: Long, type: TransactionType, currency: Currency): String {
     require(amountPaisa >= 0) { "A transaction amount is never negative" }
     val sign = when (type) {
         TransactionType.INCOME -> "+"
         TransactionType.EXPENSE -> "−"
     }
-    return "$sign ${formatPkr(amountPaisa)}"
+    return "$sign ${formatMoney(amountPaisa, currency)}"
 }
 
 /** The text to put in an amount field when editing, which [parsePkr] reads back unchanged. */

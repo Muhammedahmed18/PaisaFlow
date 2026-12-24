@@ -30,9 +30,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.paisaflow.app.R
-import com.paisaflow.app.domain.money.formatPkr
+import com.paisaflow.app.domain.money.formatMoney
 import com.paisaflow.app.ui.categories.ScreenHeader
 import com.paisaflow.app.ui.categories.groupShape
+import com.paisaflow.app.ui.components.LocalCurrency
 
 @Composable
 fun AccountsScreen(
@@ -43,6 +44,7 @@ fun AccountsScreen(
     snackbar: SnackbarHostState,
     modifier: Modifier = Modifier,
 ) {
+    val currency = LocalCurrency.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     Surface(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -55,7 +57,7 @@ fun AccountsScreen(
                         if (state.actionFailed) {
                             item { Note(stringResource(R.string.category_error_save)) }
                         }
-                        item { Note(stringResource(R.string.accounts_total, formatPkr(state.totalPaisa))) }
+                        item { Note(stringResource(R.string.accounts_total, formatMoney(state.totalPaisa, currency))) }
                         itemsIndexed(state.active, key = { _, it -> it.account.id }) { index, item ->
                             AccountRow(
                                 item,
@@ -107,6 +109,7 @@ private fun AccountRow(
     onClick: (() -> Unit)? = null,
     action: @Composable () -> Unit = {},
 ) {
+    val currency = LocalCurrency.current
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = shape,
@@ -140,7 +143,7 @@ private fun AccountRow(
                     )
                 }
             }
-            Text(formatPkr(item.balancePaisa), style = MaterialTheme.typography.titleMedium)
+            Text(formatMoney(item.balancePaisa, currency), style = MaterialTheme.typography.titleMedium)
             action()
         }
     }

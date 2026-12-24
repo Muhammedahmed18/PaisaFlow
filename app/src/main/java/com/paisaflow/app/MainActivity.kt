@@ -9,6 +9,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,6 +18,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.paisaflow.app.domain.model.ThemePreference
 import com.paisaflow.app.ui.PaisaFlowApp
+import com.paisaflow.app.ui.components.LocalCurrency
 import com.paisaflow.app.ui.onboarding.OnboardingScreen
 import com.paisaflow.app.ui.onboarding.OnboardingState
 import com.paisaflow.app.ui.onboarding.OnboardingViewModel
@@ -32,9 +34,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val container = (application as PaisaFlowApplication).container
         setContent {
-            val saved by container.preferences.theme.collectAsStateWithLifecycle(initialValue = null)
-            // Nothing is drawn until the choice is read, so the wrong theme never flashes up.
-            val theme = saved ?: return@setContent
+            val saved by container.preferences.settings.collectAsStateWithLifecycle(initialValue = null)
+            // Nothing is drawn until the choices are read, so the wrong theme never flashes up.
+            val settings = saved ?: return@setContent
+            val theme = settings.theme
 
             val darkTheme = when (theme) {
                 ThemePreference.SYSTEM -> isSystemInDarkTheme()
@@ -51,18 +54,24 @@ class MainActivity : ComponentActivity() {
             }
             LaunchedEffect(theme) { rememberForLaunch(theme) }
 
-            PaisaFlowTheme(darkTheme = darkTheme) {
-                val onboarding = viewModel {
-                    OnboardingViewModel(
-                        container.preferences,
-                        container.accounts,
-                        createSavedStateHandle(),
-                    )
-                }
-                when (val state = onboarding.state) {
-                    OnboardingState.Checking -> Unit
-                    is OnboardingState.Welcome -> OnboardingScreen(onboarding, state.accountName)
-                    OnboardingState.Done -> PaisaFlowApp()
+            PaisaFlowTheme(
+                darkTheme = darkTheme,
+                wallpaperColors = settings.wallpaperColors,
+                pureBlack = settings.pureBlack,
+            ) {
+                CompositionLocalProvider(LocalCurrency provides settings.currency) {
+                    val onboarding = viewModel {
+                        OnboardingViewModel(
+                            container.preferences,
+                            container.accounts,
+                            createSavedStateHandle(),
+                        )
+                    }
+                    when (val state = onboarding.state) {
+                        OnboardingState.Checking -> Unit
+                        is OnboardingState.Welcome -> OnboardingScreen(onboarding, state.accountName)
+                        OnboardingState.Done -> PaisaFlowApp()
+                    }
                 }
             }
         }

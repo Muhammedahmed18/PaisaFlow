@@ -2,6 +2,8 @@ package com.paisaflow.app.ui.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.paisaflow.app.data.preferences.PreferencesRepository
+import com.paisaflow.app.domain.model.AppSettings
+import com.paisaflow.app.domain.model.Currency
 import com.paisaflow.app.domain.model.ThemePreference
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -54,8 +56,15 @@ class SettingsViewModelTest {
 
         for (theme in listOf(ThemePreference.DARK, ThemePreference.LIGHT, ThemePreference.SYSTEM)) {
             viewModel.changeTheme(theme)
-            withTimeout(5_000) { viewModel.theme.first { it == theme } }
-            assertEquals(theme, preferences.theme.first())
+            withTimeout(5_000) { viewModel.settings.first { it?.theme == theme } }
+            assertEquals(theme, preferences.settings.first().theme)
         }
+
+        viewModel.changeWallpaperColors(true)
+        viewModel.changePureBlack(true)
+        viewModel.changeCurrency(Currency.GBP)
+        val chosen = AppSettings(wallpaperColors = true, pureBlack = true, currency = Currency.GBP)
+        withTimeout(5_000) { preferences.settings.first { it == chosen } }
+        Unit
     }
 }

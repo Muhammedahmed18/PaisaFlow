@@ -1,6 +1,7 @@
 package com.paisaflow.app.ui.transactions
 
 import android.text.format.DateFormat
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,17 +61,17 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.annotation.StringRes
 import com.paisaflow.app.R
 import com.paisaflow.app.domain.model.Account
 import com.paisaflow.app.domain.model.AccountIcon
-import com.paisaflow.app.ui.accounts.accountName
-import com.paisaflow.app.ui.accounts.drawableRes
 import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.money.AmountError
+import com.paisaflow.app.ui.accounts.accountName
+import com.paisaflow.app.ui.accounts.drawableRes
 import com.paisaflow.app.ui.components.AmountInputTransformation
 import com.paisaflow.app.ui.components.AmountOutputTransformation
 import com.paisaflow.app.ui.components.FormSheet
+import com.paisaflow.app.ui.components.LocalCurrency
 import java.time.LocalTime
 
 @Composable
@@ -257,6 +258,7 @@ private fun TypeToggle(viewModel: TransactionEditorViewModel, offerTransfer: Boo
 
 @Composable
 private fun AmountEntry(state: TextFieldState, error: AmountError?, focusAtStart: Boolean) {
+    val currency = LocalCurrency.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (focusAtStart && state.text.isEmpty()) focus.requestFocus() }
     val label = stringResource(R.string.transaction_amount)
@@ -299,7 +301,7 @@ private fun AmountEntry(state: TextFieldState, error: AmountError?, focusAtStart
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Rs ", style = style)
+                    Text(currency.prefix, style = style)
                     Box(modifier = Modifier.width(IntrinsicSize.Min).widthIn(min = 4.dp)) { field() }
                 }
             },

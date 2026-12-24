@@ -2,6 +2,7 @@ package com.paisaflow.app.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.paisaflow.app.data.preferences.PreferencesRepository
+import com.paisaflow.app.domain.model.AppSettings
 import com.paisaflow.app.domain.model.ThemePreference
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -36,13 +37,14 @@ class PreferencesRepositoryTest {
         val file = File(folder.root, "settings.preferences_pb")
 
         withPreferences(file) {
-            assertEquals(ThemePreference.SYSTEM, it.theme.first())
+            assertEquals(ThemePreference.SYSTEM, it.settings.first().theme)
+            assertEquals(AppSettings(), it.settings.first())
             assertEquals(false, it.onboardingCompleted.first())
             it.setTheme(ThemePreference.DARK)
             it.setOnboardingCompleted(true)
         }
         withPreferences(file) {
-            assertEquals(ThemePreference.DARK, it.theme.first())
+            assertEquals(ThemePreference.DARK, it.settings.first().theme)
             assertEquals(true, it.onboardingCompleted.first())
         }
     }

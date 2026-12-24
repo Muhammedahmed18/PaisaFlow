@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.paisaflow.app.data.preferences.PreferencesRepository
 import com.paisaflow.app.data.repository.AccountRepository
 import com.paisaflow.app.domain.model.Account
+import com.paisaflow.app.domain.model.Currency
 import com.paisaflow.app.domain.money.AmountError
 import com.paisaflow.app.domain.money.AmountParseResult
 import com.paisaflow.app.domain.money.parsePkr
@@ -31,6 +32,7 @@ sealed interface OnboardingState {
 }
 
 private const val OPENING_KEY = "onboarding_opening"
+private const val CURRENCY_KEY = "onboarding_currency"
 
 /**
  * Decides whether to show the first-launch screen, and saves what is entered there. It is shown
@@ -47,6 +49,11 @@ class OnboardingViewModel(
 
     /** Plain digits; the field adds the commas. Empty means zero. */
     val opening = TextFieldState(savedState[OPENING_KEY] ?: "")
+
+    var currency by mutableStateOf(
+        Currency.entries.find { it.name == savedState.get<String>(CURRENCY_KEY) } ?: Currency.PKR,
+    )
+        private set
 
     var openingError by mutableStateOf<AmountError?>(null)
         private set
@@ -84,6 +91,11 @@ class OnboardingViewModel(
         }
     }
 
+    fun changeCurrency(value: Currency) {
+        currency = value
+        savedState[CURRENCY_KEY] = value.name
+    }
+
     fun finish() {
         if (state !is OnboardingState.Welcome || isBusy) return
         val typed = opening.text.toString()
@@ -94,6 +106,7 @@ class OnboardingViewModel(
         saveFailed = false
         viewModelScope.launch {
             try {
+                preferences.setCurrency(currency)
                 // Checked again, so that nothing recorded in the meantime is changed.
                 val account = untouchedAccount()
                 if (account != null && parsed.paisa != 0L) {

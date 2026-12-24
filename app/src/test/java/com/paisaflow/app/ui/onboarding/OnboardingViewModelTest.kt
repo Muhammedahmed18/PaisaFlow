@@ -10,6 +10,7 @@ import com.paisaflow.app.data.repository.AccountRepository
 import com.paisaflow.app.data.repository.CategoryRepository
 import com.paisaflow.app.data.repository.TransactionRepository
 import com.paisaflow.app.data.setFirstOpening
+import com.paisaflow.app.domain.model.Currency
 import com.paisaflow.app.domain.model.TransactionDraft
 import com.paisaflow.app.domain.model.TransactionType.EXPENSE
 import java.io.File
@@ -87,10 +88,12 @@ class OnboardingViewModelTest {
         val viewModel = viewModel()
         assertEquals(OnboardingState.Welcome("Cash"), viewModel.settled())
 
+        viewModel.changeCurrency(Currency.USD)
         viewModel.opening.setTextAndPlaceCursorAtEnd("25000.50")
         viewModel.finishAndWait()
 
         assertEquals(listOf(2_500_050L), openings())
+        assertEquals(Currency.USD, runBlocking { preferences.settings.first().currency })
         assertEquals(true, completed())
         assertEquals(OnboardingState.Done, viewModel().settled())
     }

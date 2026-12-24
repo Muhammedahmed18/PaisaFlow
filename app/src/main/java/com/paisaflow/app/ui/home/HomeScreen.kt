@@ -13,9 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -54,11 +54,12 @@ import com.paisaflow.app.R
 import com.paisaflow.app.domain.model.LedgerEntry
 import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.model.listKey
+import com.paisaflow.app.domain.money.formatMoney
 import com.paisaflow.app.ui.accounts.AccountBalance
 import com.paisaflow.app.ui.accounts.AccountTile
 import com.paisaflow.app.ui.accounts.accountName
-import com.paisaflow.app.domain.money.formatPkr
 import com.paisaflow.app.ui.categories.groupShape
+import com.paisaflow.app.ui.components.LocalCurrency
 import com.paisaflow.app.ui.transactions.DeleteTransactionDialog
 import com.paisaflow.app.ui.transactions.LedgerRow
 import com.paisaflow.app.ui.transactions.amountColor
@@ -190,6 +191,7 @@ private fun Header(today: LocalDate) {
 
 @Composable
 private fun BalanceCard(state: HomeUiState) {
+    val currency = LocalCurrency.current
     Surface(
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -202,7 +204,7 @@ private fun BalanceCard(state: HomeUiState) {
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(stringResource(R.string.home_balance), style = MaterialTheme.typography.labelLarge)
-            Amount(formatPkr(state.balancePaisa), largest = 44.sp)
+            Amount(formatMoney(state.balancePaisa, currency), largest = 44.sp)
             val covers = when {
                 state.accountCards.any { it.account.excludeFromTotals } -> R.string.home_balance_some_accounts
                 state.accountCards.size > 1 -> R.string.home_balance_accounts
@@ -218,6 +220,7 @@ private fun BalanceCard(state: HomeUiState) {
 /** One card for each account, scrolling sideways. A tap shows that account's history. */
 @Composable
 private fun AccountCards(cards: List<AccountBalance>, onOpen: (Long) -> Unit) {
+    val currency = LocalCurrency.current
     Column(modifier = Modifier.padding(top = 12.dp)) {
         Text(
             stringResource(R.string.home_accounts),
@@ -243,7 +246,7 @@ private fun AccountCards(cards: List<AccountBalance>, onOpen: (Long) -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            formatPkr(card.balancePaisa),
+                            formatMoney(card.balancePaisa, currency),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
@@ -310,6 +313,7 @@ private fun SummaryCard(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
+    val currency = LocalCurrency.current
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(20.dp),
@@ -330,7 +334,7 @@ private fun SummaryCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Amount(formatPkr(paisa), largest = 22.sp, color = color)
+            Amount(formatMoney(paisa, currency), largest = 22.sp, color = color)
         }
     }
 }

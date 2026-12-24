@@ -17,8 +17,9 @@ import com.paisaflow.app.domain.model.Category
 import com.paisaflow.app.domain.model.LedgerEntry
 import com.paisaflow.app.domain.model.Transaction
 import com.paisaflow.app.domain.model.Transfer
-import com.paisaflow.app.domain.money.formatPkr
-import com.paisaflow.app.domain.money.formatSignedPkr
+import com.paisaflow.app.domain.money.formatMoney
+import com.paisaflow.app.domain.money.formatSignedMoney
+import com.paisaflow.app.ui.components.LocalCurrency
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -63,6 +64,7 @@ fun DeleteTransactionDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val currency = LocalCurrency.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -77,13 +79,13 @@ fun DeleteTransactionDialog(
                 when (entry) {
                     is Transaction -> stringResource(
                         R.string.transaction_delete_text,
-                        formatSignedPkr(entry.amountPaisa, entry.type),
+                        formatSignedMoney(entry.amountPaisa, entry.type, currency),
                         categories[entry.categoryId]?.name.orEmpty(),
                         formatDate(entry.date),
                     )
                     is Transfer -> stringResource(
                         R.string.transfer_delete_text,
-                        formatPkr(entry.amountPaisa),
+                        formatMoney(entry.amountPaisa, currency),
                         transferRoute(entry, accounts),
                         formatDate(entry.date),
                     )

@@ -33,11 +33,12 @@ import com.paisaflow.app.R
 import com.paisaflow.app.domain.model.Transaction
 import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.model.Transfer
-import com.paisaflow.app.domain.money.formatPkr
+import com.paisaflow.app.domain.money.formatMoney
+import com.paisaflow.app.domain.money.formatSignedMoney
 import com.paisaflow.app.ui.accounts.accountName
-import com.paisaflow.app.domain.money.formatSignedPkr
 import com.paisaflow.app.ui.categories.CategoryTile
 import com.paisaflow.app.ui.categories.ScreenHeader
+import com.paisaflow.app.ui.components.LocalCurrency
 
 @Composable
 fun TransactionDetailsScreen(
@@ -62,6 +63,7 @@ fun TransactionDetailsContent(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val currency = LocalCurrency.current
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     Surface(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -89,8 +91,8 @@ fun TransactionDetailsContent(
                     category?.let { CategoryTile(it.icon, it.color, Modifier.padding(top = 8.dp)) }
                 }
                 Text(
-                    text = transaction?.let { formatSignedPkr(it.amountPaisa, it.type) }
-                        ?: formatPkr(entry.amountPaisa),
+                    text = transaction?.let { formatSignedMoney(it.amountPaisa, it.type, currency) }
+                        ?: formatMoney(entry.amountPaisa, currency),
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Bold,
                     color = transaction?.let { amountColor(it.type) } ?: MaterialTheme.colorScheme.onSurface,

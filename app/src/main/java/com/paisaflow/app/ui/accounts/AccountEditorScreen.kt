@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -25,8 +25,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -35,13 +35,14 @@ import androidx.compose.ui.unit.dp
 import com.paisaflow.app.R
 import com.paisaflow.app.domain.model.AccountIcon
 import com.paisaflow.app.domain.money.AmountError
-import com.paisaflow.app.domain.money.formatPkr
+import com.paisaflow.app.domain.money.formatMoney
 import com.paisaflow.app.ui.categories.ColorPicker
 import com.paisaflow.app.ui.categories.IconChoice
 import com.paisaflow.app.ui.categories.IconPicker
 import com.paisaflow.app.ui.components.AmountInputTransformation
 import com.paisaflow.app.ui.components.AmountOutputTransformation
 import com.paisaflow.app.ui.components.FormSheet
+import com.paisaflow.app.ui.components.LocalCurrency
 
 @Composable
 fun AccountEditorScreen(
@@ -49,6 +50,7 @@ fun AccountEditorScreen(
     onClose: (AccountChange?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val currency = LocalCurrency.current
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
 
     FormSheet(
@@ -83,7 +85,7 @@ fun AccountEditorScreen(
             OutlinedTextField(
                 state = viewModel.opening,
                 label = { Text(stringResource(R.string.account_opening)) },
-                prefix = { Text("Rs ") },
+                prefix = { Text(currency.prefix) },
                 placeholder = { Text("0") },
                 supportingText = {
                     Text(
@@ -180,7 +182,7 @@ fun AccountEditorScreen(
         val deleteText = if (viewModel.openingBalancePaisa == 0L || viewModel.excludeFromTotals) {
             stringResource(R.string.account_delete_text)
         } else {
-            stringResource(R.string.account_delete_text_opening, formatPkr(viewModel.openingBalancePaisa))
+            stringResource(R.string.account_delete_text_opening, formatMoney(viewModel.openingBalancePaisa, currency))
         }
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
@@ -220,6 +222,7 @@ private val AccountError?.isAboutName: Boolean
 
 @Composable
 private fun ErrorText(viewModel: AccountEditorViewModel) {
+    val currency = LocalCurrency.current
     val error = viewModel.error ?: return
     Text(
         when (error) {
@@ -228,7 +231,7 @@ private fun ErrorText(viewModel: AccountEditorViewModel) {
             is AccountError.ArchivedName -> stringResource(R.string.account_error_archived)
             AccountError.LastAccount -> stringResource(R.string.account_error_last)
             is AccountError.NotEmpty ->
-                stringResource(R.string.account_error_not_empty, formatPkr(error.balancePaisa))
+                stringResource(R.string.account_error_not_empty, formatMoney(error.balancePaisa, currency))
             AccountError.Failed -> stringResource(R.string.category_error_save)
         },
         style = MaterialTheme.typography.bodySmall,

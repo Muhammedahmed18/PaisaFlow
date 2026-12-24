@@ -54,8 +54,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.paisaflow.app.R
 import com.paisaflow.app.domain.calculation.percentOf
 import com.paisaflow.app.domain.model.TransactionType
-import com.paisaflow.app.domain.money.formatPkr
+import com.paisaflow.app.domain.money.formatMoney
 import com.paisaflow.app.domain.period.DateRange
+import com.paisaflow.app.ui.components.LocalCurrency
 import com.paisaflow.app.ui.transactions.DateRangeDialog
 import com.paisaflow.app.ui.transactions.amountColor
 import com.paisaflow.app.ui.transactions.formatDate
@@ -230,6 +231,7 @@ private fun Card(title: String, content: @Composable ColumnScope.() -> Unit) {
 /** Income against expenses, each bar measured against the larger of the two. */
 @Composable
 private fun SummaryCard(state: InsightsUiState) {
+    val currency = LocalCurrency.current
     val totals = state.totals
     val largest = maxOf(totals.incomePaisa, totals.expensePaisa)
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -258,9 +260,9 @@ private fun SummaryCard(state: InsightsUiState) {
                     InsightsPeriod.LAST_MONTH -> R.string.insights_kept_last_month
                     InsightsPeriod.CUSTOM -> R.string.insights_kept_period
                 },
-                formatPkr(net),
+                formatMoney(net, currency),
             )
-            net < 0 -> stringResource(R.string.insights_overspent, formatPkr(-net))
+            net < 0 -> stringResource(R.string.insights_overspent, formatMoney(-net, currency))
             else -> stringResource(R.string.insights_even)
         }
         Text(
@@ -274,6 +276,7 @@ private fun SummaryCard(state: InsightsUiState) {
 /** Every category spent on, each bar its share of all expenses. */
 @Composable
 private fun CategoryCard(state: InsightsUiState) {
+    val currency = LocalCurrency.current
     val spent = state.totals.expensePaisa
     Card(stringResource(R.string.insights_where)) {
         if (state.spending.isEmpty()) {
@@ -285,13 +288,13 @@ private fun CategoryCard(state: InsightsUiState) {
             return@Card
         }
         Text(
-            stringResource(R.string.insights_share_of, formatPkr(spent)),
+            stringResource(R.string.insights_share_of, formatMoney(spent, currency)),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         state.spending.forEach { share ->
             val percent = percentOf(share.paisa, spent)
-            val amount = formatPkr(share.paisa)
+            val amount = formatMoney(share.paisa, currency)
             // The bar shows the share only by its length, so the spoken text says it.
             val spoken = if (percent == 0) {
                 stringResource(R.string.insights_row_spoken_small, share.category.name, amount)
@@ -320,6 +323,7 @@ private fun AmountBar(
     height: Dp,
     modifier: Modifier = Modifier,
 ) {
+    val currency = LocalCurrency.current
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // A long amount moves under its name rather than squeezing it.
         FlowRow(
@@ -327,7 +331,7 @@ private fun AmountBar(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 8.dp))
-            Text(formatPkr(paisa), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            Text(formatMoney(paisa, currency), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         }
         Box(
             modifier = Modifier

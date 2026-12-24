@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -13,11 +15,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -41,8 +44,6 @@ import com.paisaflow.app.ui.accounts.AccountEditorScreen
 import com.paisaflow.app.ui.accounts.AccountEditorViewModel
 import com.paisaflow.app.ui.accounts.AccountsScreen
 import com.paisaflow.app.ui.accounts.AccountsViewModel
-import com.paisaflow.app.ui.navigation.AccountEditorKey
-import com.paisaflow.app.ui.navigation.AccountsKey
 import com.paisaflow.app.ui.categories.CategoriesScreen
 import com.paisaflow.app.ui.categories.CategoriesViewModel
 import com.paisaflow.app.ui.categories.CategoryChange
@@ -52,6 +53,8 @@ import com.paisaflow.app.ui.home.HomeScreen
 import com.paisaflow.app.ui.home.HomeViewModel
 import com.paisaflow.app.ui.insights.InsightsScreen
 import com.paisaflow.app.ui.insights.InsightsViewModel
+import com.paisaflow.app.ui.navigation.AccountEditorKey
+import com.paisaflow.app.ui.navigation.AccountsKey
 import com.paisaflow.app.ui.navigation.BottomSheetSceneStrategy
 import com.paisaflow.app.ui.navigation.CategoriesKey
 import com.paisaflow.app.ui.navigation.CategoryEditorKey
@@ -113,7 +116,14 @@ fun PaisaFlowApp(
         },
         bottomBar = {
             if (current is TopLevelDestination) {
-                NavigationBar {
+                val background = MaterialTheme.colorScheme.background
+                NavigationBar(
+                    containerColor = if (background == Color.Black) {
+                        background
+                    } else {
+                        NavigationBarDefaults.containerColor
+                    },
+                ) {
                     TopLevelDestination.entries.forEach { destination ->
                         NavigationBarItem(
                             selected = destination == current,
