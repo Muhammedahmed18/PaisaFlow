@@ -11,6 +11,9 @@ interface TransferDao {
     @Query("SELECT * FROM transfers ORDER BY dateEpochDay DESC, minuteOfDay DESC, createdAt DESC, id DESC")
     fun observeAll(): Flow<List<TransferEntity>>
 
+    @Query("SELECT * FROM transfers")
+    suspend fun getAll(): List<TransferEntity>
+
     @Query("SELECT * FROM transfers WHERE id = :id")
     fun observeById(id: Long): Flow<TransferEntity?>
 

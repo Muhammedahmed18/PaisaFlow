@@ -1,7 +1,12 @@
 package com.paisaflow.app.ui.settings
 
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.runtime.LaunchedEffect
+import com.paisaflow.app.ui.data.ExportViewModel
+import java.time.LocalDate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,6 +62,10 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onOpenAccounts: () -> Unit,
     onOpenCategories: () -> Unit,
+    exportViewModel: ExportViewModel,
+    /** Called with the address of the file the user picked to import. */
+    onImport: (String) -> Unit,
+    onMessage: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(modifier = modifier.fillMaxSize()) {
@@ -74,12 +83,40 @@ fun SettingsScreen(
             SettingsEntry(R.string.categories_title, stringResource(R.string.categories_summary), onOpenCategories)
             CurrencySetting(viewModel)
 
+            SectionTitle(R.string.settings_csv)
+            CsvSettings(exportViewModel, onImport, onMessage)
+
             SectionTitle(R.string.settings_appearance)
             AppearanceSetting(viewModel)
 
             SectionTitle(R.string.settings_about)
             AboutApp()
         }
+    }
+}
+
+/** Both use the system file picker, so the app needs no storage permission. */
+@Composable
+private fun CsvSettings(viewModel: ExportViewModel, onImport: (String) -> Unit, onMessage: (Int) -> Unit) {
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) {
+        if (it != null) viewModel.exportTo(it.toString())
+    }
+    // Any type: file apps label CSV files in many ways. The content is checked after picking.
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) onImport(it.toString())
+    }
+    val message = viewModel.message
+    LaunchedEffect(message) {
+        if (message != null) {
+            onMessage(message)
+            viewModel.messageShown()
+        }
+    }
+    SettingsEntry(R.string.csv_export_title, stringResource(R.string.csv_export_summary)) {
+        create.launch("paisaflow-${LocalDate.now()}.csv")
+    }
+    SettingsEntry(R.string.csv_import_title, stringResource(R.string.csv_import_summary)) {
+        open.launch(arrayOf("*/*"))
     }
 }
 

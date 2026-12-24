@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">PaisaFlow</string>
     <string name="destination_home">Home</string>
     <string name="destination_history">History</string>
@@ -216,7 +216,7 @@
     <string name="theme_help">System follows your phone\'s setting.</string>
     <string name="settings_about">About</string>
     <string name="about_data">Your data</string>
-    <string name="about_data_value">Stored only on this phone. There is no backup yet, so uninstalling the app or clearing its storage erases your records.</string>
+    <string name="about_data_value">Stored only on this phone. There is no automatic backup, so uninstalling the app or clearing its storage erases your records. A CSV export keeps a copy of your entries, but not your colours, icons or settings.</string>
     <string name="about_version">Version</string>
     <string name="onboarding_currency">Which currency do you use?</string>
     <string name="currency_title">Currency</string>
@@ -231,4 +231,54 @@
     <string name="pure_black_help">Black background in the dark theme, for AMOLED screens.</string>
     <string name="wallpaper_title">Dynamic colour</string>
     <string name="wallpaper_help">Take the app\'s colours from your wallpaper.</string>
+    <string name="settings_csv">Export and import</string>
+    <string name="csv_export_title">Export CSV</string>
+    <string name="csv_export_summary">Save your entries as a spreadsheet file. The file is not encrypted.</string>
+    <string name="csv_import_title">Import CSV</string>
+    <string name="csv_import_summary">Add entries from a PaisaFlow CSV file. You see them first.</string>
+    <string name="csv_exported">CSV file saved</string>
+    <string name="csv_export_failed">Couldn\'t save the file. Try another place.</string>
+    <string name="csv_imported">Import finished</string>
+    <string name="csv_import_failed">Something went wrong and nothing was changed. Try again.</string>
+    <string name="csv_error_unreadable">This file could not be opened.</string>
+    <string name="csv_error_too_large">This file is too large to import.</string>
+    <string name="csv_error_not_csv">This is not a CSV file the app can read. Save it as CSV UTF-8 and try again.</string>
+    <string name="csv_error_empty">There is nothing to import in this file.</string>
+    <string name="csv_error_columns">This file is missing these columns: %1$s. Its first line must name them, separated by commas.</string>
+    <string name="csv_error_currency">This file has amounts in %1$s and the app is set to %2$s. Nothing is converted. Change the currency in Settings to import it.</string>
+    <plurals name="csv_bad_rows">
+        <item quantity="one">Nothing was imported. Fix %1$d row and try again.</item>
+        <item quantity="other">Nothing was imported. Fix %1$d rows and try again.</item>
+    </plurals>
+    <string name="csv_row_number">Row %1$d</string>
+    <string name="csv_row_type">Type must be opening, income, expense or transfer.</string>
+    <string name="csv_row_date" tools:ignore="TypographyDashes">Date must look like 2026-12-24.</string>
+    <string name="csv_row_future">The date is in the future.</string>
+    <string name="csv_row_time">Time must look like 18:30, or be empty.</string>
+    <string name="csv_row_amount">Amount must be a number above zero, such as 1250.50. An opening balance may be zero.</string>
+    <string name="csv_row_account">The account name is missing.</string>
+    <string name="csv_row_to_account">A transfer needs a to_account.</string>
+    <string name="csv_row_same_account">A transfer needs two different accounts.</string>
+    <string name="csv_row_category">The category is missing.</string>
+    <string name="csv_row_name_long">An account or category name is longer than 30 characters.</string>
+    <string name="csv_row_note_long">The note is longer than 200 characters.</string>
+    <string name="csv_row_left_out">left_out must be yes or no.</string>
+    <string name="csv_row_second_opening">This account already has an opening row.</string>
+    <string name="csv_more" tools:ignore="PluralsCandidate">And %1$d more</string>
+    <string name="csv_to_add">To be added</string>
+    <string name="csv_transfers">Transfers</string>
+    <plurals name="csv_duplicates">
+        <item quantity="one">%1$d entry is already in the app</item>
+        <item quantity="other">%1$d entries are already in the app</item>
+    </plurals>
+    <string name="csv_add_duplicates">Add them again anyway</string>
+    <string name="csv_new_accounts">New accounts</string>
+    <string name="csv_new_categories">New categories</string>
+    <string name="csv_restored_accounts">Archived accounts that come back</string>
+    <string name="csv_changed_openings">Take the file\'s opening balance</string>
+    <string name="csv_kept_openings">Keep your own opening balance settings</string>
+    <string name="csv_balances">Balances after import</string>
+    <string name="csv_import_confirm">Import</string>
+    <string name="csv_importing">Importing…</string>
+    <string name="csv_nothing_new">Nothing new to import</string>
 </resources>

@@ -12,6 +12,7 @@ import com.paisaflow.app.data.repository.AccountRepository
 import com.paisaflow.app.data.repository.CategoryRepository
 import com.paisaflow.app.data.repository.TransactionRepository
 import com.paisaflow.app.data.repository.TransferRepository
+import com.paisaflow.app.domain.model.MAX_NOTE_LENGTH
 import com.paisaflow.app.domain.model.Account
 import com.paisaflow.app.domain.model.Category
 import com.paisaflow.app.domain.model.Transaction
@@ -31,7 +32,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Longest note the app accepts. */
-const val MAX_NOTE_LENGTH = 200
 
 private const val AMOUNT_KEY = "amount"
 private const val TYPE_KEY = "type"

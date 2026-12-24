@@ -31,3 +31,6 @@ data class Transaction(
     val updatedAt: Instant,
     val accountId: Long = FIRST_ACCOUNT_ID,
 ) : LedgerEntry
+
+/** Longest note the app accepts. */
+const val MAX_NOTE_LENGTH = 200

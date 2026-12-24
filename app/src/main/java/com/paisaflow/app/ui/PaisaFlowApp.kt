@@ -37,6 +37,13 @@ import androidx.navigation3.ui.NavDisplay
 import com.paisaflow.app.AppContainer
 import com.paisaflow.app.PaisaFlowApplication
 import com.paisaflow.app.R
+import androidx.core.net.toUri
+import com.paisaflow.app.data.files.CsvFiles
+import com.paisaflow.app.ui.data.ExportViewModel
+import com.paisaflow.app.ui.data.ImportScreen
+import com.paisaflow.app.ui.data.ImportViewModel
+import com.paisaflow.app.ui.navigation.CsvImportKey
+import kotlinx.coroutines.flow.first
 import com.paisaflow.app.domain.model.LedgerEntry
 import com.paisaflow.app.domain.model.Transfer
 import com.paisaflow.app.ui.accounts.AccountChange
@@ -78,6 +85,8 @@ fun PaisaFlowApp(
     container: AppContainer =
         (LocalContext.current.applicationContext as PaisaFlowApplication).container,
 ) {
+    val resolver = LocalContext.current.applicationContext.contentResolver
+    val files = remember(resolver) { CsvFiles(resolver) }
     val start = TopLevelDestination.Home
     val backStack = rememberNavBackStack(start)
     // The screen on display, which stays there while a form is open in a sheet over it.
@@ -178,6 +187,17 @@ fun PaisaFlowApp(
                             viewModel = viewModel { SettingsViewModel(container.preferences) },
                             onOpenAccounts = { open(key, AccountsKey) },
                             onOpenCategories = { open(key, CategoriesKey) },
+                            exportViewModel = viewModel {
+                                ExportViewModel(
+                                    export = {
+                                        val currency = container.preferences.settings.first().currency
+                                        container.csv.export(currency)
+                                    },
+                                    write = { uri, text -> files.write(uri.toUri(), text) },
+                                )
+                            },
+                            onImport = { open(key, CsvImportKey(it)) },
+                            onMessage = ::confirm,
                         )
                         TopLevelDestination.History -> HistoryScreen(
                             viewModel = viewModel {
@@ -208,6 +228,20 @@ fun PaisaFlowApp(
                                 )
                             },
                             onAdd = { open(key, TransactionEditorKey(null)) },
+                        )
+                        is CsvImportKey -> ImportScreen(
+                            viewModel = viewModel {
+                                ImportViewModel(
+                                    container.csv,
+                                    currency = { container.preferences.settings.first().currency },
+                                    read = { files.read(key.uri.toUri()) },
+                                )
+                            },
+                            onBack = { close(key) },
+                            onImported = {
+                                confirm(R.string.csv_imported)
+                                close(key)
+                            },
                         )
                         CategoriesKey -> CategoriesScreen(
                             viewModel = viewModel {

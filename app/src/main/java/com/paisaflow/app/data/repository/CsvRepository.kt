@@ -1,0 +1,404 @@
+package com.paisaflow.app.data.repository
+
+import androidx.room3.withWriteTransaction
+import com.paisaflow.app.data.db.AccountEntity
+import com.paisaflow.app.data.db.CategoryEntity
+import com.paisaflow.app.data.db.PaisaFlowDatabase
+import com.paisaflow.app.data.db.TransactionEntity
+import com.paisaflow.app.data.db.TransferEntity
+import com.paisaflow.app.domain.csv.CsvBadRow
+import com.paisaflow.app.domain.csv.CsvFileError
+import com.paisaflow.app.domain.csv.CsvReadResult
+import com.paisaflow.app.domain.csv.CsvRow
+import com.paisaflow.app.domain.csv.CsvRowType
+import com.paisaflow.app.domain.csv.nameKey
+import com.paisaflow.app.domain.csv.readLedgerCsv
+import com.paisaflow.app.domain.csv.writeLedgerCsv
+import com.paisaflow.app.domain.model.AccountIcon
+import com.paisaflow.app.domain.model.CategoryColor
+import com.paisaflow.app.domain.model.CategoryIcon
+import com.paisaflow.app.domain.model.Currency
+import com.paisaflow.app.domain.model.TransactionType
+import java.time.Clock
+import java.time.LocalDate
+import java.time.LocalTime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** A category an import would create. */
+data class NewCategory(val name: String, val type: TransactionType)
+
+/** What an account holds once the import is done. */
+data class ImportedBalance(val account: String, val balancePaisa: Long, val isNew: Boolean)
+
+/** What importing a file would do. Nothing is saved while [badRows] is not empty. */
+data class ImportSummary(
+    val badRows: List<CsvBadRow> = emptyList(),
+    val income: Int = 0,
+    val expenses: Int = 0,
+    val transfers: Int = 0,
+    /** Entries the app already has, counted whether or not they are added again. */
+    val duplicates: Int = 0,
+    val newAccounts: List<String> = emptyList(),
+    val newCategories: List<NewCategory> = emptyList(),
+    /** Archived accounts that come back because they receive money. */
+    val restoredAccounts: List<String> = emptyList(),
+    /** Accounts whose own opening balance setting stays, although the file has another. */
+    val keptOpenings: List<String> = emptyList(),
+    /** Accounts that start with the file's opening balance setting instead of their empty one. */
+    val changedOpenings: List<String> = emptyList(),
+    val balances: List<ImportedBalance> = emptyList(),
+) {
+    val entries: Int get() = income + expenses + transfers
+
+    val hasChanges: Boolean
+        get() = entries > 0 || newAccounts.isNotEmpty() || changedOpenings.isNotEmpty()
+}
+
+sealed interface ImportCheck {
+    data class Failed(val error: CsvFileError) : ImportCheck
+    data class Ready(val summary: ImportSummary) : ImportCheck
+}
+
+/** Writes the records to CSV and reads such a file back. */
+class CsvRepository(
+    private val database: PaisaFlowDatabase,
+    private val clock: Clock,
+    /** The latest date an entry may have: today where the user is. */
+    private val latestDate: () -> LocalDate,
+) {
+    /** Every account's opening balance, then the entries, oldest first. */
+    suspend fun export(currency: Currency): String = withContext(Dispatchers.Default) {
+        // One transaction, so the file is a single moment of the records.
+        writeLedgerCsv(database.withWriteTransaction { ledgerRows() }, currency)
+    }
+
+    /** Says what [import] would do, and saves nothing. */
+    suspend fun preview(text: String, currency: Currency, addDuplicates: Boolean): ImportCheck =
+        withContext(Dispatchers.Default) {
+            when (val read = readLedgerCsv(text, currency, latestDate())) {
+                is CsvReadResult.Failed -> ImportCheck.Failed(read.error)
+                is CsvReadResult.Read ->
+                    ImportCheck.Ready(database.withWriteTransaction { plan(read, addDuplicates).summary })
+            }
+        }
+
+    /**
+     * Adds the file's records in one transaction: all of them or, if anything goes wrong, none.
+     * The result has bad rows, and nothing is saved, if the file cannot be imported.
+     */
+    suspend fun import(text: String, currency: Currency, addDuplicates: Boolean): ImportCheck =
+        withContext(Dispatchers.Default) {
+            when (val read = readLedgerCsv(text, currency, latestDate())) {
+                is CsvReadResult.Failed -> ImportCheck.Failed(read.error)
+                is CsvReadResult.Read -> ImportCheck.Ready(
+                    database.withWriteTransaction {
+                        val plan = plan(read, addDuplicates)
+                        if (plan.summary.badRows.isEmpty()) save(plan)
+                        plan.summary
+                    },
+                )
+            }
+        }
+
+    private suspend fun ledgerRows(): List<CsvRow> {
+        val accounts = database.accountDao().getAll()
+        val accountNames = accounts.associate { it.id to it.name }
+        val categoryNames = database.categoryDao().getAll().associate { it.id to it.name }
+
+        val openings = accounts.map {
+            CsvRow(
+                type = CsvRowType.OPENING,
+                amountPaisa = it.openingBalancePaisa,
+                account = it.name,
+                leftOut = it.excludeFromTotals,
+            )
+        }
+        val entries = database.transactionDao().getAll().map {
+            it.createdAt to CsvRow(
+                type = if (it.type == TransactionType.INCOME) CsvRowType.INCOME else CsvRowType.EXPENSE,
+                amountPaisa = it.amountPaisa,
+                account = accountNames.getValue(it.accountId),
+                date = LocalDate.ofEpochDay(it.dateEpochDay),
+                time = it.minuteOfDay?.toTime(),
+                category = categoryNames.getValue(it.categoryId),
+                note = it.note,
+            )
+        } + database.transferDao().getAll().map {
+            it.createdAt to CsvRow(
+                type = CsvRowType.TRANSFER,
+                amountPaisa = it.amountPaisa,
+                account = accountNames.getValue(it.fromAccountId),
+                date = LocalDate.ofEpochDay(it.dateEpochDay),
+                time = it.minuteOfDay?.toTime(),
+                toAccount = accountNames.getValue(it.toAccountId),
+                note = it.note,
+            )
+        }
+        val oldestFirst = entries.sortedWith(
+            compareBy<Pair<Long, CsvRow>> { it.second.date }
+                // An entry without a time sorts before the timed ones of its day, as in History.
+                .thenBy { it.second.time?.toSecondOfDay() ?: -1 }
+                .thenBy { it.first },
+        )
+        return openings + oldestFirst.map { it.second }
+    }
+
+    private class AccountPlan(
+        /** Null if the import creates it. */
+        val current: AccountEntity?,
+        val name: String,
+        var openingPaisa: Long = current?.openingBalancePaisa ?: 0,
+        var leftOut: Boolean = current?.excludeFromTotals ?: false,
+        var balancePaisa: Long = 0,
+        var restore: Boolean = false,
+    )
+
+    private class Plan(
+        val summary: ImportSummary,
+        val accounts: Map<String, AccountPlan>,
+        val categories: Map<Pair<TransactionType, String>, Long?>,
+        val entries: List<CsvRow>,
+    )
+
+    private suspend fun plan(read: CsvReadResult.Read, addDuplicates: Boolean): Plan {
+        if (read.badRows.isNotEmpty()) {
+            return Plan(ImportSummary(badRows = read.badRows), emptyMap(), emptyMap(), emptyList())
+        }
+        val accountDao = database.accountDao()
+
+        val accounts = LinkedHashMap<String, AccountPlan>()
+        for (account in accountDao.getAll()) {
+            accounts[nameKey(account.name)] = AccountPlan(account, account.name).also {
+                it.balancePaisa =
+                    Math.addExact(account.openingBalancePaisa, accountDao.netEntries(account.id))
+            }
+        }
+        fun account(name: String) = accounts.getOrPut(nameKey(name)) { AccountPlan(null, name) }
+
+        val keptOpenings = mutableListOf<String>()
+        val changedOpenings = mutableListOf<String>()
+        for (row in read.rows.filter { it.type == CsvRowType.OPENING }) {
+            val account = account(row.account)
+            val current = account.current
+            val differs = current != null && (
+                current.openingBalancePaisa != row.amountPaisa || current.excludeFromTotals != row.leftOut
+                )
+            // Only an account that was never used takes the file's figure.
+            val unused = current == null ||
+                (current.openingBalancePaisa == 0L && accountDao.countEntries(current.id) == 0)
+            if (unused) {
+                account.balancePaisa =
+                    Math.addExact(account.balancePaisa, row.amountPaisa - account.openingPaisa)
+                account.openingPaisa = row.amountPaisa
+                account.leftOut = row.leftOut
+                if (differs) {
+                    changedOpenings.add(account.name)
+                    if (current.isArchived && row.amountPaisa != 0L) account.restore = true
+                }
+            } else if (differs) {
+                keptOpenings.add(account.name)
+            }
+        }
+
+        val categories = LinkedHashMap<Pair<TransactionType, String>, Long?>()
+        val categoryNames = mutableMapOf<Long, String>()
+        for (category in database.categoryDao().getAll()) {
+            categories[category.type to nameKey(category.name)] = category.id
+            categoryNames[category.id] = category.name
+        }
+
+        // How many of each entry the app already has, so two real identical ones both survive.
+        val existing = existingEntries(accounts.values, categoryNames)
+        val newCategories = LinkedHashMap<Pair<TransactionType, String>, NewCategory>()
+        val entries = mutableListOf<CsvRow>()
+        var income = 0
+        var expenses = 0
+        var transfers = 0
+        var duplicates = 0
+
+        for (row in read.rows.filter { it.type != CsvRowType.OPENING }) {
+            val key = entryKey(row)
+            val have = existing[key] ?: 0
+            if (have > 0) {
+                existing[key] = have - 1
+                duplicates++
+                if (!addDuplicates) continue
+            }
+            entries.add(row)
+
+            val from = account(row.account)
+            if (from.current?.isArchived == true) from.restore = true
+            val signed = if (row.type == CsvRowType.INCOME) row.amountPaisa else -row.amountPaisa
+            from.balancePaisa = Math.addExact(from.balancePaisa, signed)
+
+            if (row.type == CsvRowType.TRANSFER) {
+                val to = account(row.toAccount!!)
+                if (to.current?.isArchived == true) to.restore = true
+                to.balancePaisa = Math.addExact(to.balancePaisa, row.amountPaisa)
+                transfers++
+            } else {
+                val type = row.transactionType()
+                val categoryKey = type to nameKey(row.category!!)
+                if (categoryKey !in categories) {
+                    newCategories.getOrPut(categoryKey) { NewCategory(row.category, type) }
+                }
+                if (type == TransactionType.INCOME) income++ else expenses++
+            }
+        }
+        newCategories.keys.forEach { categories[it] = null }
+
+        val summary = ImportSummary(
+            income = income,
+            expenses = expenses,
+            transfers = transfers,
+            duplicates = duplicates,
+            newAccounts = accounts.values.filter { it.current == null }.map { it.name },
+            newCategories = newCategories.values.toList(),
+            restoredAccounts = accounts.values.filter { it.restore }.map { it.name },
+            keptOpenings = keptOpenings,
+            changedOpenings = changedOpenings,
+            balances = accounts.values
+                .filter { it.current == null || !it.current.isArchived || it.restore }
+                .map { ImportedBalance(it.name, it.balancePaisa, it.current == null) },
+        )
+        return Plan(summary, accounts, categories, entries)
+    }
+
+    private suspend fun existingEntries(
+        accounts: Collection<AccountPlan>,
+        categoryNames: Map<Long, String>,
+    ): MutableMap<List<Any?>, Int> {
+        val accountNames = accounts.mapNotNull { plan -> plan.current?.let { it.id to it.name } }.toMap()
+        val rows = database.transactionDao().getAll().map {
+            CsvRow(
+                type = if (it.type == TransactionType.INCOME) CsvRowType.INCOME else CsvRowType.EXPENSE,
+                amountPaisa = it.amountPaisa,
+                account = accountNames.getValue(it.accountId),
+                date = LocalDate.ofEpochDay(it.dateEpochDay),
+                time = it.minuteOfDay?.toTime(),
+                category = categoryNames.getValue(it.categoryId),
+                note = it.note,
+            )
+        } + database.transferDao().getAll().map {
+            CsvRow(
+                type = CsvRowType.TRANSFER,
+                amountPaisa = it.amountPaisa,
+                account = accountNames.getValue(it.fromAccountId),
+                date = LocalDate.ofEpochDay(it.dateEpochDay),
+                time = it.minuteOfDay?.toTime(),
+                toAccount = accountNames.getValue(it.toAccountId),
+                note = it.note,
+            )
+        }
+        return rows.groupingBy { entryKey(it) }.eachCount().toMutableMap()
+    }
+
+    /** What makes two entries the same one. */
+    private fun entryKey(row: CsvRow): List<Any?> = listOf(
+        row.type,
+        row.date,
+        row.time,
+        row.amountPaisa,
+        nameKey(row.account),
+        row.toAccount?.let(::nameKey),
+        row.category?.let(::nameKey),
+        row.note,
+    )
+
+    private suspend fun save(plan: Plan) {
+        val now = clock.millis()
+        val accountDao = database.accountDao()
+        val categoryDao = database.categoryDao()
+
+        val accountIds = plan.accounts.mapValues { (_, account) ->
+            val current = account.current
+            if (current == null) {
+                accountDao.insert(
+                    AccountEntity(
+                        name = account.name,
+                        icon = AccountIcon.WALLET.key,
+                        color = CategoryColor.TEAL.argb,
+                        openingBalancePaisa = account.openingPaisa,
+                        sortOrder = accountDao.nextSortOrder(),
+                        isArchived = false,
+                        createdAt = now,
+                        updatedAt = now,
+                        excludeFromTotals = account.leftOut,
+                    ),
+                )
+            } else {
+                val changed = current.copy(
+                    openingBalancePaisa = account.openingPaisa,
+                    excludeFromTotals = account.leftOut,
+                    isArchived = current.isArchived && !account.restore,
+                )
+                if (changed != current) accountDao.update(changed.copy(updatedAt = now))
+                current.id
+            }
+        }
+
+        val categoryIds = HashMap(plan.categories)
+        for (row in plan.entries.filter { it.type != CsvRowType.TRANSFER }) {
+            val type = row.transactionType()
+            val key = type to nameKey(row.category!!)
+            if (categoryIds[key] == null) {
+                categoryIds[key] = categoryDao.insert(
+                    CategoryEntity(
+                        name = row.category,
+                        type = type,
+                        icon = CategoryIcon.OTHER.key,
+                        color = CategoryColor.SLATE.argb,
+                        sortOrder = categoryDao.nextSortOrder(type),
+                        isDefault = false,
+                        isArchived = false,
+                        createdAt = now,
+                        updatedAt = now,
+                    ),
+                )
+            }
+        }
+
+        plan.entries.forEachIndexed { index, row ->
+            // A millisecond apart, so entries of the same date and time keep the file's order.
+            val createdAt = now + index
+            val day = row.date!!.toEpochDay()
+            val minute = row.time?.let { it.hour * 60 + it.minute }
+            val accountId = accountIds.getValue(nameKey(row.account))
+            if (row.type == CsvRowType.TRANSFER) {
+                database.transferDao().insert(
+                    TransferEntity(
+                        fromAccountId = accountId,
+                        toAccountId = accountIds.getValue(nameKey(row.toAccount!!)),
+                        amountPaisa = row.amountPaisa,
+                        dateEpochDay = day,
+                        minuteOfDay = minute,
+                        note = row.note,
+                        createdAt = createdAt,
+                        updatedAt = createdAt,
+                    ),
+                )
+            } else {
+                val type = row.transactionType()
+                database.transactionDao().insert(
+                    TransactionEntity(
+                        amountPaisa = row.amountPaisa,
+                        type = type,
+                        categoryId = categoryIds.getValue(type to nameKey(row.category!!))!!,
+                        accountId = accountId,
+                        dateEpochDay = day,
+                        minuteOfDay = minute,
+                        note = row.note,
+                        createdAt = createdAt,
+                        updatedAt = createdAt,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+private fun CsvRow.transactionType() =
+    if (type == CsvRowType.INCOME) TransactionType.INCOME else TransactionType.EXPENSE
+
+private fun Int.toTime(): LocalTime = LocalTime.of(this / 60, this % 60)

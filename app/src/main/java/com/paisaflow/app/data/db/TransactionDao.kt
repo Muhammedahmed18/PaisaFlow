@@ -13,6 +13,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions $NEWEST_FIRST")
     fun observeAll(): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions $NEWEST_FIRST")
+    suspend fun getAll(): List<TransactionEntity>
+
     @Query("SELECT * FROM transactions $NEWEST_FIRST LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<TransactionEntity>>
 

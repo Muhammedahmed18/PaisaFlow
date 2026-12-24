@@ -25,3 +25,7 @@ data class TransactionEditorKey(val id: Long?, val isTransfer: Boolean = false) 
 
 @Serializable
 data class TransactionDetailsKey(val id: Long, val isTransfer: Boolean = false) : NavKey
+
+/** [uri] is the file the user picked. */
+@Serializable
+data class CsvImportKey(val uri: String) : NavKey
