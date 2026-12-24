@@ -1,0 +1,35 @@
+package com.paisaflow.app
+
+import android.content.Context
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.preferencesDataStoreFile
+import com.paisaflow.app.data.db.PaisaFlowDatabase
+import com.paisaflow.app.data.preferences.PreferencesRepository
+import com.paisaflow.app.data.repository.BudgetRepository
+import com.paisaflow.app.data.repository.CategoryRepository
+import com.paisaflow.app.data.repository.ProfileRepository
+import com.paisaflow.app.data.repository.TransactionRepository
+import java.time.Clock
+
+/** The app's single set of data objects, created on first use. */
+class AppContainer(context: Context) {
+    private val appContext = context.applicationContext
+    private val clock = Clock.systemUTC()
+    private val database by lazy { PaisaFlowDatabase.create(appContext) }
+
+    val categories by lazy { CategoryRepository(database, clock) }
+    val transactions by lazy { TransactionRepository(database, clock) }
+    val budgets by lazy { BudgetRepository(database.budgetDao(), clock) }
+    val profile by lazy { ProfileRepository(database.profileDao(), clock) }
+
+    val preferences by lazy {
+        PreferencesRepository(
+            PreferenceDataStoreFactory.create(
+                corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+                produceFile = { appContext.preferencesDataStoreFile("settings") },
+            ),
+        )
+    }
+}

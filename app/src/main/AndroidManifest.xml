@@ -3,6 +3,7 @@
 
     <!-- Cloud backup and device transfer are off so financial data stays on the phone. -->
     <application
+        android:name=".PaisaFlowApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
