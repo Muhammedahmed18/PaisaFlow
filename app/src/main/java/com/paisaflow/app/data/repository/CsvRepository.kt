@@ -34,6 +34,8 @@ data class ImportedBalance(val account: String, val balancePaisa: Long, val isNe
 /** What importing a file would do. Nothing is saved while [badRows] is not empty. */
 data class ImportSummary(
     val badRows: List<CsvBadRow> = emptyList(),
+    /** The file is a TrackWallet export, which has no opening balances. */
+    val fromTrackWallet: Boolean = false,
     val income: Int = 0,
     val expenses: Int = 0,
     val transfers: Int = 0,
@@ -240,8 +242,9 @@ class CsvRepository(
             } else {
                 val type = row.transactionType()
                 val categoryKey = type to nameKey(row.category!!)
-                if (categoryKey !in categories) {
-                    newCategories.getOrPut(categoryKey) { NewCategory(row.category, type) }
+                // The first spelling in the file names the category.
+                if (categoryKey !in categories && categoryKey !in newCategories) {
+                    newCategories[categoryKey] = NewCategory(row.category, type)
                 }
                 if (type == TransactionType.INCOME) income++ else expenses++
             }
@@ -249,6 +252,7 @@ class CsvRepository(
         newCategories.keys.forEach { categories[it] = null }
 
         val summary = ImportSummary(
+            fromTrackWallet = read.fromTrackWallet,
             income = income,
             expenses = expenses,
             transfers = transfers,

@@ -51,6 +51,12 @@ enum class CsvRowError {
     NOTE_TOO_LONG,
     LEFT_OUT,
     SECOND_OPENING,
+
+    /** TrackWallet files only: the amount's sign does not fit the kind of entry. */
+    SIGN,
+
+    /** TrackWallet files only: a transfer row without its other half. */
+    TRANSFER_PAIR,
 }
 
 /** [number] counts from 1 at the header, as a spreadsheet numbers its rows. */
@@ -68,7 +74,12 @@ sealed interface CsvFileError {
 
 sealed interface CsvReadResult {
     data class Failed(val error: CsvFileError) : CsvReadResult
-    data class Read(val rows: List<CsvRow>, val badRows: List<CsvBadRow>) : CsvReadResult
+    data class Read(
+        val rows: List<CsvRow>,
+        val badRows: List<CsvBadRow>,
+        /** The file is another app's export, converted as it was read. */
+        val fromTrackWallet: Boolean = false,
+    ) : CsvReadResult
 }
 
 /** Matches names the way the database does: ASCII letters ignore case. */
@@ -112,6 +123,7 @@ fun readLedgerCsv(text: String, currency: Currency, today: LocalDate): CsvReadRe
     if (lines.isEmpty()) return failed(CsvFileError.Empty)
 
     val header = lines.first().map { it.trim().lowercase() }
+    if (isTrackWallet(header)) return readTrackWalletCsv(lines, header, currency, today)
     val missing = REQUIRED.filter { it !in header }
     if (missing.isNotEmpty()) return failed(CsvFileError.MissingColumns(missing))
 
@@ -146,7 +158,7 @@ fun readLedgerCsv(text: String, currency: Currency, today: LocalDate): CsvReadRe
     return CsvReadResult.Read(rows, bad)
 }
 
-private class BadRow(val error: CsvRowError) : Exception()
+internal class BadRow(val error: CsvRowError) : Exception()
 
 private fun failed(error: CsvFileError) = CsvReadResult.Failed(error)
 

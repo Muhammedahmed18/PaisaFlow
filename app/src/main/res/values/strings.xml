@@ -204,10 +204,19 @@
     <string name="insights_empty_period">There is no income or expense in these dates. Choose other dates or add a transaction.</string>
     <string name="insights_left_out">Accounts you left out of the totals are not counted here.</string>
     <string name="onboarding_title">Welcome to PaisaFlow</string>
-    <string name="onboarding_text">Track what you earn and spend. Your records stay on this phone, with no sign-in and no internet.</string>
+    <string name="onboarding_text">Track what you earn and spend, with no sign-in and no internet.</string>
     <string name="onboarding_question">How much money is in your %1$s account now?</string>
-    <string name="onboarding_help">This is your starting balance, not income. Leave it empty to start from zero. You can change it, and add more accounts, under Settings.</string>
+    <string name="onboarding_help">This is your starting balance, not income. Leave it empty to start from zero, or if you will import a file from another app. You can change it under Settings.</string>
     <string name="onboarding_start">Get started</string>
+    <string name="onboarding_next">Continue</string>
+    <string name="onboarding_finish">Finish setup</string>
+    <string name="onboarding_step">Step %1$d of %2$d</string>
+    <string name="onboarding_record_title">Quick to record</string>
+    <string name="onboarding_record_text">Add spending, income or a transfer in a few taps.</string>
+    <string name="onboarding_see_title">See where it goes</string>
+    <string name="onboarding_see_text">Your spending by category and month.</string>
+    <string name="onboarding_private_title">Private by design</string>
+    <string name="onboarding_private_text">Everything stays on this phone.</string>
     <string name="settings_appearance">Appearance</string>
     <string name="theme_title">Theme</string>
     <string name="theme_system">System</string>
@@ -235,7 +244,7 @@
     <string name="csv_export_title">Export CSV</string>
     <string name="csv_export_summary">Save your entries as a spreadsheet file. The file is not encrypted.</string>
     <string name="csv_import_title">Import CSV</string>
-    <string name="csv_import_summary">Add entries from a PaisaFlow CSV file. You see them first.</string>
+    <string name="csv_import_summary">Add entries from a PaisaFlow or TrackWallet CSV file. You see them first.</string>
     <string name="csv_exported">CSV file saved</string>
     <string name="csv_export_failed">Couldn\'t save the file. Try another place.</string>
     <string name="csv_imported">Import finished</string>
@@ -264,6 +273,10 @@
     <string name="csv_row_note_long">The note is longer than 200 characters.</string>
     <string name="csv_row_left_out">left_out must be yes or no.</string>
     <string name="csv_row_second_opening">This account already has an opening row.</string>
+    <string name="csv_row_sign">An expense must be a negative amount and income a positive one.</string>
+    <string name="csv_row_transfer_pair">This transfer has no matching row for the other account.</string>
+    <string name="csv_trackwallet_title">TrackWallet file</string>
+    <string name="csv_trackwallet_text">Subcategories become categories, and the two rows of a transfer become one entry. The file has no opening balances, so after importing, set each account\'s opening balance under Settings, Accounts.</string>
     <string name="csv_more" tools:ignore="PluralsCandidate">And %1$d more</string>
     <string name="csv_to_add">To be added</string>
     <string name="csv_transfers">Transfers</string>

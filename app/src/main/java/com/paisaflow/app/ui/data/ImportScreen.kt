@@ -105,6 +105,8 @@ private fun rowError(error: CsvRowError): String = stringResource(
         CsvRowError.NOTE_TOO_LONG -> R.string.csv_row_note_long
         CsvRowError.LEFT_OUT -> R.string.csv_row_left_out
         CsvRowError.SECOND_OPENING -> R.string.csv_row_second_opening
+        CsvRowError.SIGN -> R.string.csv_row_sign
+        CsvRowError.TRANSFER_PAIR -> R.string.csv_row_transfer_pair
     },
 )
 
@@ -135,6 +137,16 @@ private fun ColumnScope.Preview(state: ImportState.Preview, viewModel: ImportVie
         modifier = Modifier.weight(1f),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (summary.fromTrackWallet) {
+            item {
+                ImportCard(stringResource(R.string.csv_trackwallet_title)) {
+                    Text(
+                        stringResource(R.string.csv_trackwallet_text),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
         item {
             ImportCard(stringResource(R.string.csv_to_add)) {
                 Line(stringResource(R.string.type_expense), summary.expenses.toString())

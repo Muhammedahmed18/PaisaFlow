@@ -70,6 +70,33 @@ class CsvRepositoryTest {
     @After
     fun close() = phones.forEach { it.database.close() }
 
+    @Test
+    fun aTrackWalletFileIsAddedOnceWithItsAccounts() = runTest {
+        val phone = phone()
+        // Made-up rows.
+        val file = """
+            Date,Transaction,Account,Currency,Amount,Amount_PKR,Category,Subcategory,Note
+            2026-03-06T10:00:00,Transfer,Bank,PKR,-300,-300,,,
+            2026-03-06T10:00:00,Transfer,Wallet,PKR,300,300,,,
+            2026-03-05T12:00:00,Expense,Wallet,PKR,-100,-100,Food,Cafe,
+            2026-03-04T09:00:00,Income,Bank,PKR,1000,1000,Salary,,
+        """.trimIndent()
+
+        val preview = phone.preview(file)
+        assertTrue(preview.fromTrackWallet)
+        assertEquals(0, phone.count())
+
+        val done = phone.import(file)
+        assertEquals(listOf("Bank", "Wallet"), done.newAccounts.sorted())
+        assertEquals(listOf(NewCategory("Cafe", TransactionType.EXPENSE)), done.newCategories)
+        assertEquals(3, phone.count())
+        assertTrue(ImportedBalance("Bank", 70_000, true) in done.balances)
+        assertTrue(ImportedBalance("Wallet", 20_000, true) in done.balances)
+
+        assertEquals(3, phone.import(file).duplicates)
+        assertEquals(3, phone.count())
+    }
+
     /** A phone with two accounts, a custom category, an archived one and every kind of entry. */
     private suspend fun usedPhone(): Phone {
         val phone = phone()

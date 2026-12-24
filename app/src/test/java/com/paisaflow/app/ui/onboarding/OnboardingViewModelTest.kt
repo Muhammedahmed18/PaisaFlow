@@ -84,6 +84,23 @@ class OnboardingViewModelTest {
     private fun completed() = runBlocking { preferences.onboardingCompleted.first() }
 
     @Test
+    fun pagesGoForwardAndBackAndAreRemembered() {
+        val saved = SavedStateHandle()
+        val model = OnboardingViewModel(preferences, accounts, saved)
+        model.settled()
+
+        model.back()
+        assertEquals(OnboardingStep.WELCOME, model.step)
+        model.next()
+        model.next()
+        model.next()
+        assertEquals(OnboardingStep.BALANCE, model.step)
+        model.back()
+
+        assertEquals(OnboardingStep.CURRENCY, OnboardingViewModel(preferences, accounts, saved).step)
+    }
+
+    @Test
     fun newInstallAsksAndSavesTheOpeningBalance() {
         val viewModel = viewModel()
         assertEquals(OnboardingState.Welcome("Cash"), viewModel.settled())

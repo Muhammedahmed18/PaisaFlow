@@ -92,6 +92,7 @@ fun FormSheet(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
+        KeyboardBackHandler()
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             Row(
                 modifier = Modifier.heightIn(min = 56.dp),

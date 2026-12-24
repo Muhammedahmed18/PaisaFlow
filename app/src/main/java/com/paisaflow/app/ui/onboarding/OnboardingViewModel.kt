@@ -31,6 +31,10 @@ sealed interface OnboardingState {
     data object Done : OnboardingState
 }
 
+/** The welcome screen's pages, in order. */
+enum class OnboardingStep { WELCOME, CURRENCY, BALANCE }
+
+private const val STEP_KEY = "onboarding_step"
 private const val OPENING_KEY = "onboarding_opening"
 private const val CURRENCY_KEY = "onboarding_currency"
 
@@ -45,6 +49,12 @@ class OnboardingViewModel(
 ) : ViewModel() {
 
     var state by mutableStateOf<OnboardingState>(OnboardingState.Checking)
+        private set
+
+    var step by mutableStateOf(
+        OnboardingStep.entries.find { it.name == savedState.get<String>(STEP_KEY) }
+            ?: OnboardingStep.WELCOME,
+    )
         private set
 
     /** Plain digits; the field adds the commas. Empty means zero. */
@@ -89,6 +99,16 @@ class OnboardingViewModel(
                 OnboardingState.Done
             }
         }
+    }
+
+    fun next() = goTo(step.ordinal + 1)
+
+    fun back() = goTo(step.ordinal - 1)
+
+    private fun goTo(index: Int) {
+        if (isBusy) return
+        step = OnboardingStep.entries.getOrNull(index) ?: return
+        savedState[STEP_KEY] = step.name
     }
 
     fun changeCurrency(value: Currency) {
