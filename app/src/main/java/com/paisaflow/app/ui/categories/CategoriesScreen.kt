@@ -152,7 +152,7 @@ private fun TypeSelector(selected: TransactionType, onSelect: (TransactionType) 
 }
 
 /** Rounds the outer corners of the first and last rows, so the rows read as one card. */
-private fun groupShape(index: Int, count: Int): Shape {
+internal fun groupShape(index: Int, count: Int): Shape {
     val top = if (index == 0) 24.dp else 4.dp
     val bottom = if (index == count - 1) 24.dp else 4.dp
     return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)

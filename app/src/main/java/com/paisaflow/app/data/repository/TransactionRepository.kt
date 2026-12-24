@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.map
 class TransactionRepository(
     private val database: PaisaFlowDatabase,
     private val clock: Clock,
+    /** The latest date an entry may have: today where the user is. */
+    private val latestDate: () -> LocalDate,
 ) {
     private val dao = database.transactionDao()
 
@@ -34,6 +36,7 @@ class TransactionRepository(
         requireValidAmount(draft.amountPaisa)
         return database.withWriteTransaction {
             requireUsableCategory(draft, currentCategoryId = null)
+            requireNotFuture(draft.date, currentDate = null)
             val now = clock.millis()
             dao.insert(draft.toEntity(id = 0, createdAt = now, updatedAt = now))
         }
@@ -45,6 +48,7 @@ class TransactionRepository(
         return database.withWriteTransaction {
             val current = dao.findById(id) ?: return@withWriteTransaction false
             requireUsableCategory(draft, current.categoryId)
+            requireNotFuture(draft.date, LocalDate.ofEpochDay(current.dateEpochDay))
             dao.update(draft.toEntity(id, current.createdAt, clock.millis()))
             true
         }
@@ -55,6 +59,14 @@ class TransactionRepository(
 
     private fun requireValidAmount(amountPaisa: Long) {
         require(amountPaisa in 1..MAX_TRANSACTION_PAISA) { "Amount is out of range" }
+    }
+
+    /**
+     * No future entries. One already saved keeps its date, which can look like tomorrow after the
+     * user travels west.
+     */
+    private fun requireNotFuture(date: LocalDate, currentDate: LocalDate?) {
+        require(date <= latestDate() || date == currentDate) { "Date is in the future" }
     }
 
     /** An archived category stays on old entries but cannot be picked for another one. */

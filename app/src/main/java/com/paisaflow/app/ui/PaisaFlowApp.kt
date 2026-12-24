@@ -7,10 +7,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.createSavedStateHandle
@@ -20,19 +25,32 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import com.paisaflow.app.AppContainer
 import com.paisaflow.app.PaisaFlowApplication
+import com.paisaflow.app.R
 import com.paisaflow.app.ui.categories.CategoriesScreen
 import com.paisaflow.app.ui.categories.CategoriesViewModel
 import com.paisaflow.app.ui.categories.CategoryEditorScreen
 import com.paisaflow.app.ui.categories.CategoryEditorViewModel
+import com.paisaflow.app.ui.navigation.BottomSheetSceneStrategy
 import com.paisaflow.app.ui.navigation.CategoriesKey
 import com.paisaflow.app.ui.navigation.CategoryEditorKey
 import com.paisaflow.app.ui.navigation.TopLevelDestination
+import com.paisaflow.app.ui.navigation.TransactionDetailsKey
+import com.paisaflow.app.ui.navigation.TransactionEditorKey
+import com.paisaflow.app.ui.navigation.bottomSheetEntry
 import com.paisaflow.app.ui.navigation.switchTopLevel
 import com.paisaflow.app.ui.screens.PlaceholderScreen
 import com.paisaflow.app.ui.settings.SettingsScreen
+import com.paisaflow.app.ui.transactions.HistoryScreen
+import com.paisaflow.app.ui.transactions.HistoryViewModel
+import com.paisaflow.app.ui.transactions.TransactionDetailsScreen
+import com.paisaflow.app.ui.transactions.TransactionDetailsViewModel
+import com.paisaflow.app.ui.transactions.TransactionEditorScreen
+import com.paisaflow.app.ui.transactions.TransactionEditorViewModel
+import kotlinx.coroutines.launch
 
 @Composable
 fun PaisaFlowApp(
@@ -41,7 +59,20 @@ fun PaisaFlowApp(
 ) {
     val start = TopLevelDestination.Home
     val backStack = rememberNavBackStack(start)
-    val current = backStack.last()
+    // The screen on display, which stays there while a form is open in a sheet over it.
+    val current = backStack.last { it !is TransactionEditorKey }
+
+    val sheets = remember { BottomSheetSceneStrategy<NavKey>() }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
+
+    fun confirm(message: Int) {
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(resources.getString(message))
+        }
+    }
 
     // Ignores a second tap that lands while the screen is already changing.
     fun open(from: NavKey, to: NavKey) {
@@ -53,6 +84,8 @@ fun PaisaFlowApp(
     }
 
     Scaffold(
+        // History shows its own, to keep its Add button clear.
+        snackbarHost = { if (current != TopLevelDestination.History) SnackbarHost(snackbar) },
         bottomBar = {
             if (current is TopLevelDestination) {
                 NavigationBar {
@@ -71,6 +104,7 @@ fun PaisaFlowApp(
     ) { innerPadding ->
         NavDisplay(
             backStack = backStack,
+            sceneStrategies = listOf(sheets, SinglePaneSceneStrategy()),
             onBack = { backStack.removeLastOrNull() },
             modifier = Modifier
                 .padding(innerPadding)
@@ -81,10 +115,26 @@ fun PaisaFlowApp(
                 rememberViewModelStoreNavEntryDecorator(),
             ),
             entryProvider = { key ->
-                NavEntry(key) {
+                NavEntry(
+                    key,
+                    metadata = if (key is TransactionEditorKey) bottomSheetEntry else emptyMap(),
+                ) {
                     when (key) {
                         TopLevelDestination.Settings -> SettingsScreen(
                             onOpenCategories = { open(key, CategoriesKey) },
+                        )
+                        TopLevelDestination.History -> HistoryScreen(
+                            viewModel = viewModel {
+                                HistoryViewModel(
+                                    container.transactions,
+                                    container.categories,
+                                    createSavedStateHandle(),
+                                    container::today,
+                                )
+                            },
+                            onAdd = { open(key, TransactionEditorKey(null)) },
+                            onOpen = { open(key, TransactionDetailsKey(it)) },
+                            snackbar = snackbar,
                         )
                         is TopLevelDestination -> PlaceholderScreen(title = stringResource(key.labelRes))
                         CategoriesKey -> CategoriesScreen(
@@ -105,6 +155,37 @@ fun PaisaFlowApp(
                                 )
                             },
                             onClose = { close(key) },
+                        )
+                        is TransactionEditorKey -> TransactionEditorScreen(
+                            viewModel = viewModel {
+                                TransactionEditorViewModel(
+                                    container.transactions,
+                                    container.categories,
+                                    createSavedStateHandle(),
+                                    key.id,
+                                    container::today,
+                                )
+                            },
+                            onClose = { saved ->
+                                if (saved) confirm(R.string.transaction_saved)
+                                close(key)
+                            },
+                            onAddCategory = { open(key, CategoryEditorKey(null, it)) },
+                        )
+                        is TransactionDetailsKey -> TransactionDetailsScreen(
+                            viewModel = viewModel {
+                                TransactionDetailsViewModel(
+                                    container.transactions,
+                                    container.categories,
+                                    key.id,
+                                )
+                            },
+                            onBack = { close(key) },
+                            onEdit = { open(key, TransactionEditorKey(key.id)) },
+                            onDeleted = {
+                                confirm(R.string.transaction_deleted)
+                                close(key)
+                            },
                         )
                         else -> error("Unknown destination: $key")
                     }

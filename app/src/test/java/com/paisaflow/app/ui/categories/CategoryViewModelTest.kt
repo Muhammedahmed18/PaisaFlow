@@ -31,7 +31,7 @@ import org.robolectric.RobolectricTestRunner
 class CategoryViewModelTest {
     private val database = inMemoryDatabase()
     private val categories = CategoryRepository(database, TestClock())
-    private val transactions = TransactionRepository(database, TestClock())
+    private val transactions = TransactionRepository(database, TestClock()) { LocalDate.MAX }
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())

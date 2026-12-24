@@ -39,7 +39,7 @@ class LedgerCalculationTest {
     @Test
     fun editsAndDeletionsFlowIntoBalanceAndBudget() = runTest {
         val categories = CategoryRepository(database, clock)
-        val transactions = TransactionRepository(database, clock)
+        val transactions = TransactionRepository(database, clock) { LocalDate.MAX }
         val profile = ProfileRepository(database.profileDao(), clock)
         val budgets = BudgetRepository(database.budgetDao(), clock)
         val salary = categories.add("Salary", TransactionType.INCOME, "work", 0)

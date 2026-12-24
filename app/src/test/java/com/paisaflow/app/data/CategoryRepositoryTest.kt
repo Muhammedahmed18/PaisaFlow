@@ -26,7 +26,7 @@ class CategoryRepositoryTest {
     private val database = inMemoryDatabase()
     private val clock = TestClock()
     private val categories = CategoryRepository(database, clock)
-    private val transactions = TransactionRepository(database, clock)
+    private val transactions = TransactionRepository(database, clock) { LocalDate.MAX }
 
     @After
     fun close() = database.close()

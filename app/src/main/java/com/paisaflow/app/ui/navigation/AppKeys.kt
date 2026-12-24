@@ -11,3 +11,10 @@ data object CategoriesKey : NavKey
 /** [id] is null for a new category. */
 @Serializable
 data class CategoryEditorKey(val id: Long?, val type: TransactionType) : NavKey
+
+/** [id] is null for a new transaction. */
+@Serializable
+data class TransactionEditorKey(val id: Long?) : NavKey
+
+@Serializable
+data class TransactionDetailsKey(val id: Long) : NavKey

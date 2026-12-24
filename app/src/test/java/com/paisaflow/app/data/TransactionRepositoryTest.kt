@@ -28,7 +28,7 @@ class TransactionRepositoryTest {
     private val database = inMemoryDatabase()
     private val clock = TestClock()
     private val categories = CategoryRepository(database, clock)
-    private val transactions = TransactionRepository(database, clock)
+    private val transactions = TransactionRepository(database, clock) { LocalDate.MAX }
     private var food = 0L
     private var salary = 0L
 

@@ -78,7 +78,7 @@ class DefaultCategoriesTest {
     @Test
     fun archivedNameIsReportedSoItCanBeRestored() = runTest {
         val food = categories.observeAll().first().first { it.name == "Food" }
-        TransactionRepository(database, clock)
+        TransactionRepository(database, clock) { LocalDate.MAX }
             .add(TransactionDraft(500, EXPENSE, food.id, LocalDate.of(2026, 12, 1)))
         assertTrue(categories.isInUse(food.id))
         categories.remove(food.id)
@@ -96,13 +96,13 @@ class DefaultCategoriesTest {
     @Test
     fun renamingAUsedCategoryKeepsItsTransactions() = runTest {
         val food = categories.observeAll().first().first { it.name == "Food" }
-        val transactions = TransactionRepository(database, clock)
+        val transactions = TransactionRepository(database, clock) { LocalDate.MAX }
         val id = transactions.add(TransactionDraft(500, EXPENSE, food.id, LocalDate.of(2026, 12, 1)))
 
         categories.edit(food.id, "Eating out", "food", food.color)
         reopen()
 
-        val saved = TransactionRepository(database, clock).observe(id).first()!!
+        val saved = TransactionRepository(database, clock) { LocalDate.MAX }.observe(id).first()!!
         assertEquals("Eating out", categories.find(saved.categoryId)!!.name)
     }
 }
