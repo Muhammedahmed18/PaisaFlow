@@ -1,5 +1,6 @@
 package com.paisaflow.app.ui.data
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +35,7 @@ import com.paisaflow.app.data.repository.ImportSummary
 import com.paisaflow.app.domain.csv.CsvFileError
 import com.paisaflow.app.domain.csv.CsvRowError
 import com.paisaflow.app.domain.model.TransactionType
-import com.paisaflow.app.domain.money.formatMoney
+import com.paisaflow.app.domain.money.formatBalance
 import com.paisaflow.app.ui.categories.ScreenHeader
 import com.paisaflow.app.ui.components.LocalCurrency
 
@@ -237,7 +238,9 @@ private fun ColumnScope.Preview(state: ImportState.Preview, viewModel: ImportVie
         }
         item {
             ImportCard(stringResource(R.string.csv_balances)) {
-                summary.balances.forEach { Line(it.account, formatMoney(it.balancePaisa, currency)) }
+                summary.balances.forEach {
+                    Line(it.account, formatBalance(it.balancePaisa, currency), it.balancePaisa < 0)
+                }
             }
         }
     }
@@ -282,13 +285,13 @@ internal fun ImportCard(title: String, content: @Composable ColumnScope.() -> Un
 
 /** A label and its value, read together by a screen reader. */
 @Composable
-private fun Line(label: String, value: String) {
+private fun Line(label: String, value: String, warning: Boolean = false) {
     Row(
         modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(label, Modifier.weight(1f))
-        Text(value)
+        Text(value, color = if (warning) MaterialTheme.colorScheme.error else Color.Unspecified)
     }
 }
 

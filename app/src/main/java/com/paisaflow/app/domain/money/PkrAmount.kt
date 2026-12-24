@@ -52,6 +52,12 @@ fun formatMoney(paisa: Long, currency: Currency): String {
     return "$sign${currency.prefix}${groupAmountInput(rupees)}$fraction"
 }
 
+/**
+ * A balance without its sign. The screen says that it is below zero with the warning colour
+ * instead, so it must use that colour wherever it shows this.
+ */
+fun formatBalance(paisa: Long, currency: Currency): String = formatMoney(Math.absExact(paisa), currency)
+
 /** A transaction's amount with the sign its type gives it: "+ Rs 500" or "− Rs 500". */
 fun formatSignedMoney(amountPaisa: Long, type: TransactionType, currency: Currency): String {
     require(amountPaisa >= 0) { "A transaction amount is never negative" }

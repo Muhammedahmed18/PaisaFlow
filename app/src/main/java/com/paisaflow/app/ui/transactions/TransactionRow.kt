@@ -64,8 +64,9 @@ fun TransferTile(modifier: Modifier = Modifier) {
 }
 
 /**
- * One entry in a list; [detail] is the line under the title. A transaction also names its account
- * there once the user has more than one.
+ * One entry in a list, laid out the same with or without a note. The title is the note, or else
+ * the category or the transfer's accounts. The line under it has what the title does not say, then
+ * the account once there is more than one, then the time.
  */
 @Composable
 internal fun LedgerRow(
@@ -73,27 +74,22 @@ internal fun LedgerRow(
     categories: Map<Long, Category>,
     accounts: Map<Long, Account>,
     shape: Shape,
-    detail: String?,
+    is24Hour: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
     val currency = LocalCurrency.current
     val category = (entry as? Transaction)?.let { categories[it.categoryId] }
-    val title: String
-    val subtitle: String?
-    when (entry) {
-        is Transaction -> {
-            title = category?.name.orEmpty()
-            val account = accounts[entry.accountId].takeIf { accounts.size > 1 }
-            subtitle = listOfNotNull(account?.let { accountName(it) }, detail)
-                .joinToString(" · ")
-                .ifEmpty { null }
-        }
-        is Transfer -> {
-            title = transferRoute(entry, accounts)
-            subtitle = detail
-        }
+    val name = when (entry) {
+        is Transaction -> category?.name.orEmpty()
+        is Transfer -> transferRoute(entry, accounts)
     }
+    val note = entry.note
+    val account = (entry as? Transaction)
+        ?.let { accounts[it.accountId].takeIf { accounts.size > 1 } }
+        ?.let { accountName(it) }
+    val details = listOfNotNull(name.takeIf { note != null }, account).joinToString(" · ")
+    val time = entry.time?.let { formatTime(it, is24Hour) }
     val large = isLargeText()
     val amount = @Composable {
         Column(horizontalAlignment = if (large) Alignment.Start else Alignment.End) {
@@ -142,20 +138,39 @@ internal fun LedgerRow(
         ) {
             if (entry is Transfer) TransferTile() else category?.let { CategoryTile(it.icon, it.color) }
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                if (subtitle != null) {
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Text(
+                    note ?: name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = if (note != null) 1 else Int.MAX_VALUE,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (details.isNotEmpty() || time != null) Details(details, time)
                 // With large text the amount goes under the title, which it would otherwise crush.
                 if (large) amount()
             }
             if (!large) amount()
+        }
+    }
+}
+
+/** The time keeps its full width, so that long names are cut short before it is. */
+@Composable
+private fun Details(details: String, time: String?) {
+    val style = MaterialTheme.typography.bodySmall
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Row {
+        if (details.isNotEmpty()) {
+            Text(
+                details,
+                style = style,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+        if (time != null) {
+            Text(if (details.isEmpty()) time else " · $time", style = style, color = color, maxLines = 1)
         }
     }
 }

@@ -19,6 +19,23 @@ enum class AccountIcon(val key: String) {
 
     companion object {
         fun fromKey(key: String): AccountIcon = entries.firstOrNull { it.key == key } ?: WALLET
+
+        /** The icon that suits an account of this name, or null when the name gives no clue. */
+        fun guess(name: String): AccountIcon? {
+            val words = name.lowercase().split(Regex("[^a-z]+")).filter { it.isNotEmpty() }
+            fun has(vararg starts: String) = words.any { word -> starts.any { word.startsWith(it) } }
+            // Wallets come first: "JazzCash" is a wallet, not cash.
+            return when {
+                has("wallet", "easypaisa", "jazzcash", "sadapay", "nayapay", "paypal") -> WALLET
+                has("saving", "committee", "goal", "emergency") -> SAVINGS
+                has("card", "credit", "debit", "visa", "mastercard") -> CARD
+                has("bank", "meezan", "alfalah", "allied") || words.any { it in BANK_SHORT_NAMES } -> BANK
+                has("cash") -> CASH
+                else -> null
+            }
+        }
+
+        private val BANK_SHORT_NAMES = setOf("hbl", "ubl", "mcb", "nbp", "scb")
     }
 }
 

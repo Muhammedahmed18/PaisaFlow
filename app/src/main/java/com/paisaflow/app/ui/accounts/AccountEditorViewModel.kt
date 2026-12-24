@@ -42,6 +42,7 @@ private const val ICON_KEY = "icon"
 private const val COLOR_KEY = "color"
 private const val OPENING_KEY = "opening"
 private const val EXCLUDE_KEY = "exclude"
+private const val ICON_CHOSEN_KEY = "iconChosen"
 
 /** Edits the account [accountId], or creates one when it is null. */
 class AccountEditorViewModel(
@@ -136,12 +137,22 @@ class AccountEditorViewModel(
     fun changeName(value: String) {
         name = value.take(MAX_ACCOUNT_NAME_LENGTH)
         savedState[NAME_KEY] = name
+        // A new account takes the icon its name suggests, until the user picks one.
+        if (accountId == null && savedState.get<Boolean>(ICON_CHOSEN_KEY) != true) {
+            setIcon(AccountIcon.guess(name) ?: AccountIcon.BANK)
+        }
         error = null
     }
 
     fun changeIcon(value: String) {
+        savedState[ICON_CHOSEN_KEY] = true
         icon = value
         savedState[ICON_KEY] = value
+    }
+
+    private fun setIcon(value: AccountIcon) {
+        icon = value.key
+        savedState[ICON_KEY] = value.key
     }
 
     fun changeColor(value: Int) {

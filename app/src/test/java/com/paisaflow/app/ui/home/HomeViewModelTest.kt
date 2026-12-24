@@ -179,6 +179,7 @@ class HomeViewModelTest {
 
         assertEquals(Totals(20_000, 0), state.month)
         assertEquals(20_000, state.balancePaisa)
+        assertEquals(6_000, state.savingsPaisa)
         // Its own card still shows what is in it.
         assertEquals(listOf(20_000L, 6_000L), state.accountCards.map { it.balancePaisa })
     }

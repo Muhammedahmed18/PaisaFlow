@@ -149,7 +149,7 @@ fun HistoryScreen(
                         state.categories,
                         state.accounts,
                         groupShape(index, day.entries.size),
-                        detail = entry.note ?: entry.time?.let { formatTime(it, is24Hour) },
+                        is24Hour = is24Hour,
                         onClick = { onOpen(entry) },
                         onLongClick = { deleting = entry.listKey },
                     )

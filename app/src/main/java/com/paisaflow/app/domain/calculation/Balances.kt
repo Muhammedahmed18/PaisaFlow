@@ -42,5 +42,10 @@ fun totalBalancePaisa(accounts: List<Account>, balances: Map<Long, Long>): Long 
     accounts.filter { !it.excludeFromTotals }
         .fold(0L) { sum, account -> Math.addExact(sum, balances.getValue(account.id)) }
 
+/** What is in the accounts left out of the current balance. */
+fun savingsBalancePaisa(accounts: List<Account>, balances: Map<Long, Long>): Long =
+    accounts.filter { it.excludeFromTotals }
+        .fold(0L) { sum, account -> Math.addExact(sum, balances.getValue(account.id)) }
+
 fun totalOpeningPaisa(accounts: List<Account>): Long =
     accounts.fold(0L) { sum, account -> Math.addExact(sum, account.openingBalancePaisa) }

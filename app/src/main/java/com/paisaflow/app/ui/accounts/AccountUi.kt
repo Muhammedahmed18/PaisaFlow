@@ -7,16 +7,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.paisaflow.app.R
 import com.paisaflow.app.domain.model.Account
 import com.paisaflow.app.domain.model.AccountIcon
+import com.paisaflow.app.domain.money.formatBalance
+import com.paisaflow.app.ui.components.LocalCurrency
 
 @get:DrawableRes
 val AccountIcon.drawableRes: Int
@@ -60,4 +67,25 @@ fun AccountTile(account: Account, modifier: Modifier = Modifier) {
             modifier = Modifier.size(20.dp),
         )
     }
+}
+
+/**
+ * A balance. One below zero has no minus sign: it is in the warning colour, and is called
+ * overdrawn to screen readers, which cannot see the colour.
+ */
+@Composable
+fun BalanceText(
+    paisa: Long,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+) {
+    val text = formatBalance(paisa, LocalCurrency.current)
+    val spoken = stringResource(R.string.balance_overdrawn, text)
+    Text(
+        text,
+        style = style,
+        color = if (paisa < 0) MaterialTheme.colorScheme.error else color,
+        modifier = if (paisa < 0) modifier.semantics { contentDescription = spoken } else modifier,
+    )
 }

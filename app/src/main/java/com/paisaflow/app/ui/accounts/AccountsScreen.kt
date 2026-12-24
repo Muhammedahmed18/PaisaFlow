@@ -30,7 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.paisaflow.app.R
-import com.paisaflow.app.domain.money.formatMoney
+import com.paisaflow.app.domain.money.formatBalance
 import com.paisaflow.app.ui.categories.ScreenHeader
 import com.paisaflow.app.ui.categories.groupShape
 import com.paisaflow.app.ui.components.LocalCurrency
@@ -58,7 +58,13 @@ fun AccountsScreen(
                         if (state.actionFailed) {
                             item { Note(stringResource(R.string.category_error_save)) }
                         }
-                        item { Note(stringResource(R.string.accounts_total, formatMoney(state.totalPaisa, currency))) }
+                        item {
+                            val total = formatBalance(state.totalPaisa, currency)
+                            Note(
+                                stringResource(R.string.accounts_total, total),
+                                warning = state.totalPaisa < 0,
+                            )
+                        }
                         itemsIndexed(state.active, key = { _, it -> it.account.id }) { index, item ->
                             AccountRow(
                                 item,
@@ -110,10 +116,9 @@ private fun AccountRow(
     onClick: (() -> Unit)? = null,
     action: @Composable () -> Unit = {},
 ) {
-    val currency = LocalCurrency.current
     val large = isLargeText()
     val balance = @Composable {
-        Text(formatMoney(item.balancePaisa, currency), style = MaterialTheme.typography.titleMedium)
+        BalanceText(item.balancePaisa, MaterialTheme.typography.titleMedium)
     }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -157,11 +162,11 @@ private fun AccountRow(
 }
 
 @Composable
-private fun Note(text: String) {
+private fun Note(text: String, warning: Boolean = false) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(vertical = 8.dp),
     )
 }

@@ -8,7 +8,7 @@ import com.paisaflow.app.data.repository.TransactionRepository
 import com.paisaflow.app.data.repository.TransferRepository
 import com.paisaflow.app.domain.calculation.accountBalances
 import com.paisaflow.app.domain.calculation.countedInTotals
-import com.paisaflow.app.domain.calculation.totalOpeningPaisa
+import com.paisaflow.app.domain.calculation.savingsBalancePaisa
 import com.paisaflow.app.domain.model.Account
 import com.paisaflow.app.domain.model.LedgerEntry
 import com.paisaflow.app.domain.model.mergeNewestFirst
@@ -34,7 +34,8 @@ const val RECENT_COUNT = 3
 data class HomeUiState(
     val today: LocalDate,
     val balancePaisa: Long = 0,
-    val openingBalancePaisa: Long = 0,
+    /** What is in the accounts left out of [balancePaisa]. */
+    val savingsPaisa: Long = 0,
     /** Income and expenses of the month [today] is in. */
     val month: Totals = Totals(0, 0),
     val recent: List<LedgerEntry> = emptyList(),
@@ -66,12 +67,11 @@ class HomeViewModel(
         accounts.observeAll(),
         today,
     ) { all, moves, categoryList, accountList, date ->
-        val opening = totalOpeningPaisa(accountList.filter { !it.excludeFromTotals })
         val balances = accountBalances(accountList, all, moves)
         HomeUiState(
             today = date,
             balancePaisa = totalBalancePaisa(accountList, balances),
-            openingBalancePaisa = opening,
+            savingsPaisa = savingsBalancePaisa(accountList, balances),
             month = totalsOf(countedInTotals(all, accountList), DateRange.of(YearMonth.from(date))),
             recent = mergeNewestFirst(all, moves).take(RECENT_COUNT),
             categories = categoryList.associateBy { it.id },

@@ -12,10 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -54,9 +51,6 @@ import com.paisaflow.app.domain.model.LedgerEntry
 import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.model.listKey
 import com.paisaflow.app.domain.money.formatMoney
-import com.paisaflow.app.ui.accounts.AccountBalance
-import com.paisaflow.app.ui.accounts.AccountTile
-import com.paisaflow.app.ui.accounts.accountName
 import com.paisaflow.app.ui.categories.groupShape
 import com.paisaflow.app.ui.components.LocalCurrency
 import com.paisaflow.app.ui.components.isLargeText
@@ -64,7 +58,6 @@ import com.paisaflow.app.ui.transactions.DeleteTransactionDialog
 import com.paisaflow.app.ui.transactions.LedgerRow
 import com.paisaflow.app.ui.transactions.amountColor
 import com.paisaflow.app.ui.transactions.formatDayHeading
-import com.paisaflow.app.ui.transactions.formatTime
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -122,8 +115,7 @@ fun HomeScreen(
             if (state.loadFailed) {
                 item { Text(stringResource(R.string.transaction_load_error)) }
             } else if (!state.isLoading) {
-                item(key = "balance") { BalanceCard(state) }
-                item(key = "accounts") { AccountCards(state.accountCards, onOpenAccount) }
+                item(key = "balances") { Balances(state, onOpenAccount) }
                 item(key = "month") { MonthCards(state) }
                 if (state.recent.isEmpty()) {
                     item(key = "empty") { EmptyState() }
@@ -137,7 +129,7 @@ fun HomeScreen(
                                 .semantics { heading() },
                         )
                     }
-                    // Each day is named once, above its rows, so a row holds only its note or time.
+                    // Each day is named once, above its rows.
                     state.recent.groupBy { it.date }.forEach { (date, onDay) ->
                         item(key = "day-$date") { DayLabel(date, state.today) }
                         itemsIndexed(onDay, key = { _, it -> it.listKey }) { index, entry ->
@@ -146,7 +138,7 @@ fun HomeScreen(
                                 state.categories,
                                 state.accounts,
                                 groupShape(index, onDay.size),
-                                detail = entry.note ?: entry.time?.let { formatTime(it, is24Hour) },
+                                is24Hour = is24Hour,
                                 onClick = { onOpen(entry) },
                                 onLongClick = { deleting = entry.listKey },
                             )
@@ -184,81 +176,6 @@ private fun Header(today: LocalDate) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-private fun BalanceCard(state: HomeUiState) {
-    val currency = LocalCurrency.current
-    Surface(
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        shape = RoundedCornerShape(32.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        // Read as one item: what the figure is, the figure and what it covers.
-        Column(
-            modifier = Modifier.semantics(mergeDescendants = true) {}.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(stringResource(R.string.home_balance), style = MaterialTheme.typography.labelLarge)
-            Amount(formatMoney(state.balancePaisa, currency), largest = 44.sp)
-            val covers = when {
-                state.accountCards.any { it.account.excludeFromTotals } -> R.string.home_balance_some_accounts
-                state.accountCards.size > 1 -> R.string.home_balance_accounts
-                state.openingBalancePaisa == 0L -> R.string.home_balance_all_time
-                state.recent.isEmpty() -> R.string.home_balance_opening_only
-                else -> R.string.home_balance_with_opening
-            }
-            Text(stringResource(covers), style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
-
-/** One card for each account, scrolling sideways. A tap shows that account's history. */
-@Composable
-private fun AccountCards(cards: List<AccountBalance>, onOpen: (Long) -> Unit) {
-    val currency = LocalCurrency.current
-    Column(modifier = Modifier.padding(top = 12.dp)) {
-        Text(
-            stringResource(R.string.home_accounts),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(bottom = 8.dp).semantics { heading() },
-        )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(cards, key = { it.account.id }) { card ->
-                Surface(
-                    onClick = { onOpen(card.account.id) },
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.widthIn(min = 140.dp),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        AccountTile(card.account)
-                        Text(
-                            accountName(card.account),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            formatMoney(card.balancePaisa, currency),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        if (card.account.excludeFromTotals) {
-                            Text(
-                                stringResource(R.string.account_not_in_balance),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 

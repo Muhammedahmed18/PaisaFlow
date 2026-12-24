@@ -41,7 +41,8 @@ These are initial product assumptions, not reasons to prevent future extensibili
 
 ### 4.1 Dashboard
 
-- Show current balance, as the total of all accounts, and each account's balance.
+- Show current balance ("Available"), the total of the accounts not kept in Savings, and the Savings total apart from it. Tapping either lists its accounts and their balances.
+- A balance below zero is shown without a minus sign, in the warning colour.
 - Show income and expenses for the current month.
 - Show recent transactions.
 - Provide a prominent action to add a transaction.

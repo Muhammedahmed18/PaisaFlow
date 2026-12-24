@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.paisaflow.app.R
 import com.paisaflow.app.domain.model.AccountIcon
 import com.paisaflow.app.domain.money.AmountError
+import com.paisaflow.app.domain.money.formatBalance
 import com.paisaflow.app.domain.money.formatMoney
 import com.paisaflow.app.ui.categories.ColorPicker
 import com.paisaflow.app.ui.categories.IconChoice
@@ -230,8 +231,14 @@ private fun ErrorText(viewModel: AccountEditorViewModel) {
             AccountError.DuplicateName -> stringResource(R.string.account_error_duplicate)
             is AccountError.ArchivedName -> stringResource(R.string.account_error_archived)
             AccountError.LastAccount -> stringResource(R.string.account_error_last)
-            is AccountError.NotEmpty ->
-                stringResource(R.string.account_error_not_empty, formatMoney(error.balancePaisa, currency))
+            is AccountError.NotEmpty -> stringResource(
+                if (error.balancePaisa < 0) {
+                    R.string.account_error_overdrawn
+                } else {
+                    R.string.account_error_not_empty
+                },
+                formatBalance(error.balancePaisa, currency),
+            )
             AccountError.Failed -> stringResource(R.string.category_error_save)
         },
         style = MaterialTheme.typography.bodySmall,
