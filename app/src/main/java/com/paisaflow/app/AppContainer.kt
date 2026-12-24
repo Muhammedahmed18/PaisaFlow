@@ -17,7 +17,7 @@ import java.time.Clock
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
     private val clock = Clock.systemUTC()
-    private val database by lazy { PaisaFlowDatabase.create(appContext) }
+    private val database by lazy { PaisaFlowDatabase.create(appContext, clock) }
 
     val categories by lazy { CategoryRepository(database, clock) }
     val transactions by lazy { TransactionRepository(database, clock) }

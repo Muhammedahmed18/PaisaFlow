@@ -1,0 +1,73 @@
+package com.paisaflow.app.ui.categories
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.paisaflow.app.data.repository.CategoryRepository
+import com.paisaflow.app.domain.model.Category
+import com.paisaflow.app.domain.model.TransactionType
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class CategoriesUiState(
+    val type: TransactionType = TransactionType.EXPENSE,
+    val active: List<Category> = emptyList(),
+    val archived: List<Category> = emptyList(),
+    val isLoading: Boolean = true,
+    val loadFailed: Boolean = false,
+    val actionFailed: Boolean = false,
+)
+
+private const val TYPE_KEY = "type"
+
+class CategoriesViewModel(
+    private val repository: CategoryRepository,
+    private val savedState: SavedStateHandle,
+) : ViewModel() {
+
+    private val typeName = savedState.getStateFlow(TYPE_KEY, TransactionType.EXPENSE.name)
+    private val actionFailed = MutableStateFlow(false)
+
+    // Null stands for a failed read.
+    private val categories = repository.observeAll()
+        .map<List<Category>, List<Category>?> { it }
+        .catch { emit(null) }
+
+    val state: StateFlow<CategoriesUiState> =
+        combine(typeName, categories, actionFailed) { name, all, failed ->
+            val type = TransactionType.valueOf(name)
+            val (archived, active) = all.orEmpty().filter { it.type == type }.partition { it.isArchived }
+            CategoriesUiState(
+                type = type,
+                active = active,
+                archived = archived,
+                isLoading = false,
+                loadFailed = all == null,
+                actionFailed = failed,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CategoriesUiState())
+
+    fun selectType(type: TransactionType) {
+        savedState[TYPE_KEY] = type.name
+    }
+
+    fun restore(id: Long) {
+        actionFailed.value = false
+        viewModelScope.launch {
+            try {
+                repository.restore(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                actionFailed.value = true
+            }
+        }
+    }
+}

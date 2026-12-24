@@ -24,7 +24,7 @@ class PersistenceTest {
         val month = YearMonth.of(2026, 12)
 
         val first = PaisaFlowDatabase.create(context())
-        val category = CategoryRepository(first, clock).add("Food", EXPENSE, "food", 0)
+        val category = CategoryRepository(first, clock).add("Chai", EXPENSE, "food", 0)
         TransactionRepository(first, clock)
             .add(TransactionDraft(250, EXPENSE, category, LocalDate.of(2026, 12, 24)))
         BudgetRepository(first.budgetDao(), clock).setLimitPaisa(month, 900)
@@ -33,7 +33,7 @@ class PersistenceTest {
 
         val reopened = PaisaFlowDatabase.create(context())
         try {
-            assertEquals("Food", CategoryRepository(reopened, clock).observeAll().first().single().name)
+            assertEquals("Chai", CategoryRepository(reopened, clock).find(category)?.name)
             assertEquals(
                 250L,
                 TransactionRepository(reopened, clock).observeAll().first().single().amountPaisa,

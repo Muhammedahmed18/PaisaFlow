@@ -5,6 +5,7 @@ import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import java.time.Clock
 import kotlinx.coroutines.Dispatchers
 
 /**
@@ -31,13 +32,14 @@ abstract class PaisaFlowDatabase : RoomDatabase() {
     companion object {
         const val NAME = "paisaflow.db"
 
-        fun create(context: Context): PaisaFlowDatabase =
+        fun create(context: Context, clock: Clock = Clock.systemUTC()): PaisaFlowDatabase =
             Room.databaseBuilder<PaisaFlowDatabase>(
                 context.applicationContext,
                 context.getDatabasePath(NAME).absolutePath,
             )
                 .setDriver(AndroidSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
+                .addCallback(SeedDefaultCategories(clock))
                 .build()
     }
 }
