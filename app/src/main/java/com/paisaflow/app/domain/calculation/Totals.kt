@@ -28,6 +28,30 @@ fun totalsOf(transactions: List<Transaction>, range: DateRange? = null): Totals 
     return Totals(income, expense)
 }
 
+/** What was spent on one category. */
+data class CategorySpend(val categoryId: Long, val paisa: Long)
+
+/**
+ * Expenses of [transactions] in [range] by category, the largest first. Together they add up to
+ * the expense figure [totalsOf] gives for the same input.
+ */
+fun spendingByCategory(transactions: List<Transaction>, range: DateRange): List<CategorySpend> {
+    val spent = mutableMapOf<Long, Long>()
+    for (transaction in transactions) {
+        if (transaction.type != TransactionType.EXPENSE || transaction.date !in range) continue
+        spent[transaction.categoryId] =
+            Math.addExact(spent[transaction.categoryId] ?: 0L, transaction.amountPaisa)
+    }
+    return spent.map { CategorySpend(it.key, it.value) }
+        .sortedWith(compareByDescending<CategorySpend> { it.paisa }.thenBy { it.categoryId })
+}
+
+/** [part] as a whole percentage of [total], halves rounded up. */
+fun percentOf(part: Long, total: Long): Int {
+    if (total <= 0) return 0
+    return Math.addExact(Math.multiplyExact(part, 100L), total / 2).div(total).toInt()
+}
+
 /** Opening balance + all income - all expenses. [allTransactions] must be the whole ledger. */
 fun currentBalancePaisa(openingBalancePaisa: Long, allTransactions: List<Transaction>): Long =
     Math.addExact(openingBalancePaisa, totalsOf(allTransactions).netPaisa)

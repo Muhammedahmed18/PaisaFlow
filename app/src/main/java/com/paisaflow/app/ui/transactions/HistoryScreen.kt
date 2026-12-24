@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -31,8 +30,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -355,62 +352,4 @@ private fun Message(text: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(vertical = 32.dp),
     )
-}
-
-/** First and last day of a custom range, each picked from a calendar. */
-@Composable
-private fun DateRangeDialog(
-    initial: Pair<LocalDate, LocalDate>,
-    latest: LocalDate,
-    onPick: (LocalDate, LocalDate) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var from by rememberSaveable { mutableLongStateOf(initial.first.toEpochDay()) }
-    var to by rememberSaveable { mutableLongStateOf(initial.second.toEpochDay()) }
-    var picking by rememberSaveable { mutableIntStateOf(0) }
-    val first = LocalDate.ofEpochDay(from)
-    val last = LocalDate.ofEpochDay(to)
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.history_custom_dates)) },
-        text = {
-            Column {
-                TextButton(onClick = { picking = 1 }) {
-                    Text(stringResource(R.string.history_from, formatDate(first)))
-                }
-                TextButton(onClick = { picking = 2 }) {
-                    Text(stringResource(R.string.history_to, formatDate(last)))
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onPick(first, last)
-                    onDismiss()
-                },
-            ) { Text(stringResource(R.string.ok)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-        },
-    )
-    if (picking != 0) {
-        PickDateDialog(
-            initial = if (picking == 1) first else last,
-            latest = latest,
-            onPick = {
-                // Moving one end past the other brings that one along.
-                if (picking == 1) {
-                    from = it.toEpochDay()
-                    to = maxOf(to, from)
-                } else {
-                    to = it.toEpochDay()
-                    from = minOf(from, to)
-                }
-            },
-            onDismiss = { picking = 0 },
-        )
-    }
 }

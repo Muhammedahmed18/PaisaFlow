@@ -50,6 +50,8 @@ import com.paisaflow.app.ui.categories.CategoryEditorScreen
 import com.paisaflow.app.ui.categories.CategoryEditorViewModel
 import com.paisaflow.app.ui.home.HomeScreen
 import com.paisaflow.app.ui.home.HomeViewModel
+import com.paisaflow.app.ui.insights.InsightsScreen
+import com.paisaflow.app.ui.insights.InsightsViewModel
 import com.paisaflow.app.ui.navigation.BottomSheetSceneStrategy
 import com.paisaflow.app.ui.navigation.CategoriesKey
 import com.paisaflow.app.ui.navigation.CategoryEditorKey
@@ -58,7 +60,6 @@ import com.paisaflow.app.ui.navigation.TransactionDetailsKey
 import com.paisaflow.app.ui.navigation.TransactionEditorKey
 import com.paisaflow.app.ui.navigation.bottomSheetEntry
 import com.paisaflow.app.ui.navigation.switchTopLevel
-import com.paisaflow.app.ui.screens.PlaceholderScreen
 import com.paisaflow.app.ui.settings.SettingsScreen
 import com.paisaflow.app.ui.transactions.HistoryScreen
 import com.paisaflow.app.ui.transactions.HistoryViewModel
@@ -184,7 +185,18 @@ fun PaisaFlowApp(
                             snackbar = snackbar,
                             onMessage = ::confirm,
                         )
-                        is TopLevelDestination -> PlaceholderScreen(title = stringResource(key.labelRes))
+                        TopLevelDestination.Insights -> InsightsScreen(
+                            viewModel = viewModel {
+                                InsightsViewModel(
+                                    container.transactions,
+                                    container.categories,
+                                    container.accounts,
+                                    createSavedStateHandle(),
+                                    container::today,
+                                )
+                            },
+                            onAdd = { open(key, TransactionEditorKey(null)) },
+                        )
                         CategoriesKey -> CategoriesScreen(
                             viewModel = viewModel {
                                 CategoriesViewModel(container.categories, createSavedStateHandle())
