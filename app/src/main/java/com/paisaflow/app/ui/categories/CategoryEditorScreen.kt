@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -24,11 +23,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,14 +47,14 @@ import com.paisaflow.app.R
 import com.paisaflow.app.domain.model.CategoryColor
 import com.paisaflow.app.domain.model.CategoryIcon
 import com.paisaflow.app.domain.model.TransactionType
+import com.paisaflow.app.ui.components.FormSheet
 
 @Composable
 fun CategoryEditorScreen(
     viewModel: CategoryEditorViewModel,
-    onClose: () -> Unit,
+    onClose: (CategoryChange?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LaunchedEffect(viewModel.isFinished) { if (viewModel.isFinished) onClose() }
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
     val title = when {
         viewModel.categoryId != null -> R.string.category_edit_title
@@ -65,45 +62,49 @@ fun CategoryEditorScreen(
         else -> R.string.category_new_income
     }
 
-    Surface(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            ScreenHeader(stringResource(title), onClose, Modifier.padding(top = 8.dp))
-            if (!viewModel.isReady) {
-                if (viewModel.error != null) {
+    FormSheet(
+        title = stringResource(title),
+        hasUnsavedInput = { viewModel.hasUnsavedInput },
+        isFinished = viewModel.isFinished,
+        onClose = { onClose(viewModel.change) },
+        modifier = modifier,
+    ) {
+        if (!viewModel.isReady) {
+            if (viewModel.error != null) {
+                Text(
+                    stringResource(R.string.category_error_save),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            return@FormSheet
+        }
+        Column(
+            // As tall as the form needs, and scrolling when the keyboard leaves less room.
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            NameField(viewModel)
+            SectionTitle(stringResource(R.string.category_colour))
+            ColorPicker(viewModel.color, viewModel::changeColor)
+            SectionTitle(stringResource(R.string.category_icon))
+            IconPicker(viewModel.icon, viewModel.color, viewModel::changeIcon)
+            if (viewModel.categoryId != null) {
+                TextButton(onClick = { confirmRemove = true }, enabled = !viewModel.isBusy) {
                     Text(
-                        stringResource(R.string.category_error_save),
+                        stringResource(
+                            if (viewModel.isInUse) R.string.category_archive else R.string.category_delete,
+                        ),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
-                return@Column
             }
-            Column(
-                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                NameField(viewModel)
-                SectionTitle(stringResource(R.string.category_colour))
-                ColorPicker(viewModel.color, viewModel::changeColor)
-                SectionTitle(stringResource(R.string.category_icon))
-                IconPicker(viewModel.icon, viewModel.color, viewModel::changeIcon)
-                if (viewModel.categoryId != null) {
-                    TextButton(onClick = { confirmRemove = true }, enabled = !viewModel.isBusy) {
-                        Text(
-                            stringResource(
-                                if (viewModel.isInUse) R.string.category_archive else R.string.category_delete,
-                            ),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-            }
-            Button(
-                onClick = viewModel::save,
-                enabled = !viewModel.isBusy,
-                modifier = Modifier.padding(vertical = 12.dp).fillMaxWidth().heightIn(min = 56.dp),
-            ) {
-                Text(stringResource(R.string.save), style = MaterialTheme.typography.titleMedium)
-            }
+        }
+        Button(
+            onClick = viewModel::save,
+            enabled = !viewModel.isBusy && !viewModel.isFinished,
+            modifier = Modifier.padding(vertical = 12.dp).fillMaxWidth().heightIn(min = 56.dp),
+        ) {
+            Text(stringResource(R.string.save), style = MaterialTheme.typography.titleMedium)
         }
     }
 

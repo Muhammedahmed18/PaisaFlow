@@ -75,6 +75,12 @@ class CategoryRepository(
         }
     }
 
+    /** Saves the order the user put one type's categories in. */
+    suspend fun reorder(ids: List<Long>) = database.withWriteTransaction {
+        val now = clock.millis()
+        ids.forEachIndexed { index, id -> dao.setSortOrder(id, index, now) }
+    }
+
     /** Deletes an unused category and archives one that has transactions. Null if not found. */
     suspend fun remove(id: Long): CategoryRemoval? = database.withWriteTransaction {
         val current = dao.findById(id) ?: return@withWriteTransaction null

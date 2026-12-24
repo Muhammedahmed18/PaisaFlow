@@ -58,11 +58,15 @@ class CategoriesViewModel(
         savedState[TYPE_KEY] = type.name
     }
 
-    fun restore(id: Long) {
+    fun restore(id: Long) = write { repository.restore(id) }
+
+    fun reorder(ids: List<Long>) = write { repository.reorder(ids) }
+
+    private fun write(block: suspend () -> Unit) {
         actionFailed.value = false
         viewModelScope.launch {
             try {
-                repository.restore(id)
+                block()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

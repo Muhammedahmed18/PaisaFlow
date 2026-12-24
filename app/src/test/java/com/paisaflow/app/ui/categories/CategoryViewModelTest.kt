@@ -69,6 +69,7 @@ class CategoryViewModelTest {
         assertEquals("Pets", saved.name)
         assertEquals("family", saved.icon)
         assertEquals(EXPENSE, saved.type)
+        assertEquals(CategoryChange.Added, editor.change)
     }
 
     @Test
@@ -85,6 +86,27 @@ class CategoryViewModelTest {
         assertEquals(EditorError.DuplicateName, editor.error)
         assertEquals("food", editor.name)
         assertFalse(editor.isFinished)
+    }
+
+    @Test
+    fun onlyAChangedFormHasUnsavedInput() {
+        val new = editor(null)
+        assertFalse(new.hasUnsavedInput)
+        new.changeName("Pets")
+        assertTrue(new.hasUnsavedInput)
+
+        val id = runBlocking { categories.add("Food", EXPENSE, "food", 7) }
+        val existing = editor(id)
+        waitUntil { existing.isReady && !existing.isBusy }
+        assertFalse(existing.hasUnsavedInput)
+        existing.changeColor(8)
+        assertTrue(existing.hasUnsavedInput)
+        existing.changeColor(7)
+        assertFalse(existing.hasUnsavedInput)
+
+        existing.remove()
+        waitUntil { existing.isFinished }
+        assertEquals(CategoryChange.Deleted, existing.change)
     }
 
     @Test
@@ -108,6 +130,7 @@ class CategoryViewModelTest {
 
         editor.remove()
         waitUntil { editor.isFinished }
+        assertEquals(CategoryChange.Archived, editor.change)
         assertTrue(stored().single().isArchived)
     }
 

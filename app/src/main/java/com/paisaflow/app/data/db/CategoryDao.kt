@@ -25,6 +25,9 @@ interface CategoryDao {
     @Query("SELECT COALESCE(MAX(sortOrder), -1) + 1 FROM categories WHERE type = :type")
     suspend fun nextSortOrder(type: TransactionType): Int
 
+    @Query("UPDATE categories SET sortOrder = :sortOrder, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun setSortOrder(id: Long, sortOrder: Int, updatedAt: Long)
+
     @Insert
     suspend fun insert(category: CategoryEntity): Long
 

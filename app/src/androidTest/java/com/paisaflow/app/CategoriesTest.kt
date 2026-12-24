@@ -40,7 +40,10 @@ class CategoriesTest {
         compose.onNode(hasSetTextAction()).performTextInput(name)
         compose.onNodeWithText(text(R.string.save)).performClick()
 
-        compose.waitUntilAtLeastOneExists(hasText(text(R.string.category_new)))
+        // The message can cover the new row, so wait for it to come and go.
+        val added = hasText(text(R.string.category_added))
+        compose.waitUntilAtLeastOneExists(added)
+        compose.waitUntilDoesNotExist(added, 15_000)
         compose.onNode(hasScrollToNodeAction())
             .performScrollToNode(hasContentDescription(edit))
         compose.onNodeWithContentDescription(edit).assertIsDisplayed().performClick()

@@ -7,14 +7,16 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.paisaflow.app.data.repository.CategoryRemoval
 import com.paisaflow.app.data.repository.CategoryRepository
 import com.paisaflow.app.data.repository.DuplicateCategoryNameException
+import com.paisaflow.app.domain.model.Category
 import com.paisaflow.app.domain.model.CategoryColor
 import com.paisaflow.app.domain.model.CategoryIcon
 import com.paisaflow.app.domain.model.MAX_CATEGORY_NAME_LENGTH
 import com.paisaflow.app.domain.model.TransactionType
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 sealed interface EditorError {
     data object BlankName : EditorError
@@ -22,6 +24,9 @@ sealed interface EditorError {
     data class ArchivedName(val id: Long) : EditorError
     data object Failed : EditorError
 }
+
+/** What finishing did to the list, for the message shown afterwards. */
+enum class CategoryChange { Added, Deleted, Archived }
 
 private const val NAME_KEY = "name"
 private const val ICON_KEY = "icon"
@@ -45,6 +50,11 @@ class CategoryEditorViewModel(
     /** The stored name, for the confirmation dialog. */
     var savedName by mutableStateOf("")
         private set
+    private var saved: Category? = null
+
+    var change: CategoryChange? = null
+        private set
+
     var isInUse by mutableStateOf(false)
         private set
     var error by mutableStateOf<EditorError?>(null)
@@ -60,12 +70,25 @@ class CategoryEditorViewModel(
     var isFinished by mutableStateOf(false)
         private set
 
+    /** Whether closing now would lose something the user entered or picked. */
+    val hasUnsavedInput: Boolean
+        get() {
+            val original = saved
+            return when {
+                !isReady -> false
+                original == null ->
+                    name.isNotBlank() || icon != CategoryIcon.OTHER.key || color != CategoryColor.TEAL.argb
+                else -> name != original.name || icon != original.icon || color != original.color
+            }
+        }
+
     init {
         if (categoryId != null) write {
             val category = repository.find(categoryId)
             if (category == null || category.isArchived) {
                 isFinished = true
             } else {
+                saved = category
                 savedName = category.name
                 // Keep what the user had typed if the system restarted the app.
                 if (NAME_KEY !in savedState) changeName(category.name)
@@ -101,6 +124,7 @@ class CategoryEditorViewModel(
         write {
             if (categoryId == null) {
                 repository.add(name, type, icon, color)
+                change = CategoryChange.Added
             } else {
                 repository.edit(categoryId, name, icon, color)
             }
@@ -112,7 +136,11 @@ class CategoryEditorViewModel(
     fun remove() {
         val id = categoryId ?: return
         write {
-            repository.remove(id)
+            change = when (repository.remove(id)) {
+                CategoryRemoval.DELETED -> CategoryChange.Deleted
+                CategoryRemoval.ARCHIVED -> CategoryChange.Archived
+                null -> null
+            }
             isFinished = true
         }
     }

@@ -49,6 +49,19 @@ class CategoryRepositoryTest {
     }
 
     @Test
+    fun reorderSavesTheNewOrderAndNewOnesStillGoLast() = runTest {
+        val food = food()
+        val bills = categories.add("Bills", EXPENSE, "bills", 2)
+        val rent = categories.add("Rent", EXPENSE, "rent", 3)
+
+        categories.reorder(listOf(rent, food, bills))
+        categories.add("Pets", EXPENSE, "family", 4)
+
+        val names = categories.observeActive(EXPENSE).first().map { it.name }
+        assertEquals(listOf("Rent", "Food", "Bills", "Pets"), names)
+    }
+
+    @Test
     fun nameIsUniqueWithinTypeIgnoringCase() = runTest {
         food()
         assertThrows(DuplicateCategoryNameException::class.java) {

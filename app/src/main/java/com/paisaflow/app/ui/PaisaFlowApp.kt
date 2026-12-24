@@ -32,6 +32,7 @@ import com.paisaflow.app.PaisaFlowApplication
 import com.paisaflow.app.R
 import com.paisaflow.app.ui.categories.CategoriesScreen
 import com.paisaflow.app.ui.categories.CategoriesViewModel
+import com.paisaflow.app.ui.categories.CategoryChange
 import com.paisaflow.app.ui.categories.CategoryEditorScreen
 import com.paisaflow.app.ui.categories.CategoryEditorViewModel
 import com.paisaflow.app.ui.navigation.BottomSheetSceneStrategy
@@ -60,7 +61,7 @@ fun PaisaFlowApp(
     val start = TopLevelDestination.Home
     val backStack = rememberNavBackStack(start)
     // The screen on display, which stays there while a form is open in a sheet over it.
-    val current = backStack.last { it !is TransactionEditorKey }
+    val current = backStack.last { !it.isSheet() }
 
     val sheets = remember { BottomSheetSceneStrategy<NavKey>() }
     val snackbar = remember { SnackbarHostState() }
@@ -84,8 +85,10 @@ fun PaisaFlowApp(
     }
 
     Scaffold(
-        // History shows its own, to keep its Add button clear.
-        snackbarHost = { if (current != TopLevelDestination.History) SnackbarHost(snackbar) },
+        // History and Categories show their own, to keep their bottom buttons clear.
+        snackbarHost = {
+            if (current != TopLevelDestination.History && current != CategoriesKey) SnackbarHost(snackbar)
+        },
         bottomBar = {
             if (current is TopLevelDestination) {
                 NavigationBar {
@@ -117,7 +120,7 @@ fun PaisaFlowApp(
             entryProvider = { key ->
                 NavEntry(
                     key,
-                    metadata = if (key is TransactionEditorKey) bottomSheetEntry else emptyMap(),
+                    metadata = if (key.isSheet()) bottomSheetEntry else emptyMap(),
                 ) {
                     when (key) {
                         TopLevelDestination.Settings -> SettingsScreen(
@@ -144,6 +147,7 @@ fun PaisaFlowApp(
                             onBack = { close(key) },
                             onNew = { type -> open(key, CategoryEditorKey(null, type)) },
                             onEdit = { open(key, CategoryEditorKey(it.id, it.type)) },
+                            snackbar = snackbar,
                         )
                         is CategoryEditorKey -> CategoryEditorScreen(
                             viewModel = viewModel {
@@ -154,7 +158,10 @@ fun PaisaFlowApp(
                                     key.type,
                                 )
                             },
-                            onClose = { close(key) },
+                            onClose = { change ->
+                                if (change != null) confirm(change.message)
+                                close(key)
+                            },
                         )
                         is TransactionEditorKey -> TransactionEditorScreen(
                             viewModel = viewModel {
@@ -194,3 +201,12 @@ fun PaisaFlowApp(
         )
     }
 }
+
+private fun NavKey.isSheet() = this is TransactionEditorKey || this is CategoryEditorKey
+
+private val CategoryChange.message: Int
+    get() = when (this) {
+        CategoryChange.Added -> R.string.category_added
+        CategoryChange.Deleted -> R.string.category_deleted
+        CategoryChange.Archived -> R.string.category_archived
+    }

@@ -35,6 +35,11 @@
     <string name="category_archive_title">Archive %1$s?</string>
     <string name="category_archive_text">Its past transactions keep it. You can\'t pick it for new ones until you restore it.</string>
     <string name="category_archive_confirm">Archive</string>
+    <string name="category_added">Category added</string>
+    <string name="category_deleted">Category deleted</string>
+    <string name="category_archived">Category archived</string>
+    <string name="category_move_up">Move up</string>
+    <string name="category_move_down">Move down</string>
     <string name="category_error_blank">Enter a name</string>
     <string name="category_error_duplicate">You already have a category with this name</string>
     <string name="category_error_archived">An archived category has this name</string>
