@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="54"
+        android:pivotY="50"
+        android:scaleX="0.86"
+        android:scaleY="0.86"
+        android:translateY="4">
+        <group android:name="coin">
+            <path
+                android:fillColor="#FFFFC857"
+                android:pathData="M42.9,44.5 A14,14 0 1,1 65.1,44.5 Z" />
+            <path
+                android:fillColor="#FFD9962B"
+                android:pathData="M47.5,36 A6.5,6.5 0 1,1 60.5,36 A6.5,6.5 0 1,1 47.5,36 Z" />
+        </group>
+        <group
+            android:name="wallet"
+            android:pivotX="54"
+            android:pivotY="76">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M38,47 H70 A7,7 0 0,1 77,54 V55 H66 A6.5,6.5 0 0,0 66,68 H77 V69 A7,7 0 0,1 70,76 H38 A7,7 0 0,1 31,69 V54 A7,7 0 0,1 38,47 Z" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M64,61.5 A3,3 0 1,1 70,61.5 A3,3 0 1,1 64,61.5 Z" />
+        </group>
+    </group>
+</vector>
