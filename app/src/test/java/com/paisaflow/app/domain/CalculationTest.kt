@@ -1,5 +1,7 @@
 package com.paisaflow.app.domain
 
+import com.paisaflow.app.domain.calculation.spendingByCategory
+import com.paisaflow.app.domain.calculation.spendingByMainCategory
 import com.paisaflow.app.domain.calculation.BudgetStatus
 import com.paisaflow.app.domain.calculation.Totals
 import com.paisaflow.app.domain.calculation.budgetStatus
@@ -104,5 +106,19 @@ class CalculationTest {
     fun noLimitMeansNoStatusAndAZeroLimitIsRefused() {
         assertNull(budgetStatus(null, december, ledger))
         assertThrows(IllegalArgumentException::class.java) { budgetStatus(0, december, ledger) }
+    }
+
+    @Test
+    fun subcategorySpendingIsAddedToItsMainCategory() {
+        val range = DateRange.of(YearMonth.of(2026, 12))
+        val flat = spendingByCategory(ledger, range)
+        val first = flat.first().categoryId
+
+        val rolled = spendingByMainCategory(ledger, range) { 99L.takeIf { _ -> it == first } }
+
+        assertEquals(flat.sumOf { it.paisa }, rolled.sumOf { it.paisa })
+        val parent = rolled.single { it.categoryId == 99L }
+        assertEquals(listOf(first), parent.parts.map { it.categoryId })
+        assertTrue(rolled.filter { it.categoryId != 99L }.all { it.parts.isEmpty() })
     }
 }

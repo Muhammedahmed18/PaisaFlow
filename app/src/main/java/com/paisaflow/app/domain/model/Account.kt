@@ -15,6 +15,13 @@ enum class AccountIcon(val key: String) {
     WALLET("wallet"),
     CARD("card"),
     SAVINGS("savings"),
+    MOBILE_WALLET("mobile_wallet"),
+    SAFE("safe"),
+    GOLD("gold"),
+    INVESTMENT("investment"),
+    CRYPTO("crypto"),
+    SHARED("shared"),
+    SHOP("shop"),
     ;
 
     companion object {

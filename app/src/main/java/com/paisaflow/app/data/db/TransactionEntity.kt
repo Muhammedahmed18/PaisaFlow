@@ -26,6 +26,8 @@ import com.paisaflow.app.domain.model.TransactionType
     ],
     indices = [
         Index("dateEpochDay"),
+        // Covers the foreign key to the category.
+        Index("categoryId", "type"),
         Index("categoryId", "dateEpochDay"),
         Index("type", "dateEpochDay"),
         Index("accountId", "dateEpochDay"),

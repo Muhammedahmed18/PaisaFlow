@@ -8,7 +8,7 @@ import com.paisaflow.app.data.repository.CategoryRepository
 import com.paisaflow.app.data.repository.TransactionRepository
 import com.paisaflow.app.domain.calculation.Totals
 import com.paisaflow.app.domain.calculation.countedInTotals
-import com.paisaflow.app.domain.calculation.spendingByCategory
+import com.paisaflow.app.domain.calculation.spendingByMainCategory
 import com.paisaflow.app.domain.calculation.totalsOf
 import com.paisaflow.app.domain.model.Category
 import com.paisaflow.app.domain.period.DateRange
@@ -23,7 +23,12 @@ import kotlinx.coroutines.flow.stateIn
 
 enum class InsightsPeriod { THIS_MONTH, LAST_MONTH, CUSTOM }
 
-data class CategoryShare(val category: Category, val paisa: Long)
+data class CategoryShare(
+    val category: Category,
+    val paisa: Long,
+    /** How it splits between the category itself and its subcategories, if it has spending there. */
+    val parts: List<CategoryShare> = emptyList(),
+)
 
 data class InsightsUiState(
     val today: LocalDate,
@@ -83,8 +88,14 @@ class InsightsViewModel(
         val byId = categoryList.associateBy { it.id }
         chosen.copy(
             totals = totalsOf(counted, chosen.range),
-            spending = spendingByCategory(counted, chosen.range)
-                .map { CategoryShare(byId.getValue(it.categoryId), it.paisa) },
+            spending = spendingByMainCategory(counted, chosen.range) { byId[it]?.parentId }
+                .map { main ->
+                    CategoryShare(
+                        byId.getValue(main.categoryId),
+                        main.paisa,
+                        main.parts.map { CategoryShare(byId.getValue(it.categoryId), it.paisa) },
+                    )
+                },
             isLedgerEmpty = all.isEmpty(),
             someLeftOut = accountList.any { it.excludeFromTotals },
             isLoading = false,

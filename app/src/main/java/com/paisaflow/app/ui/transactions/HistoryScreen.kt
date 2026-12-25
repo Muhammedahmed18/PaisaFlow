@@ -48,6 +48,7 @@ import com.paisaflow.app.R
 import com.paisaflow.app.domain.model.Category
 import com.paisaflow.app.domain.model.LedgerEntry
 import com.paisaflow.app.domain.model.TransactionType
+import com.paisaflow.app.domain.model.categoryPath
 import com.paisaflow.app.domain.model.listKey
 import com.paisaflow.app.ui.accounts.accountName
 import com.paisaflow.app.ui.categories.groupShape
@@ -58,19 +59,17 @@ fun HistoryScreen(
     viewModel: HistoryViewModel,
     onAdd: () -> Unit,
     onOpen: (LedgerEntry) -> Unit,
+    onEdit: (LedgerEntry) -> Unit,
     /** An account to filter by on arrival, from a tap on Home. */
     accountRequest: Long?,
     onAccountRequestTaken: () -> Unit,
     snackbar: SnackbarHostState,
-    onMessage: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
     var pickingDates by rememberSaveable { mutableStateOf(false) }
 
-    // The row held down, while the user is asked whether to delete it.
-    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(accountRequest) {
         if (accountRequest != null) {
             viewModel.clearFilters()
@@ -78,14 +77,6 @@ fun HistoryScreen(
             onAccountRequestTaken()
         }
     }
-    val message = viewModel.deleter.message
-    LaunchedEffect(message) {
-        if (message != null) {
-            onMessage(message)
-            viewModel.deleter.messageShown()
-        }
-    }
-
     // Its own Scaffold, so that the Add button moves up while a confirmation shows under it.
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -151,7 +142,7 @@ fun HistoryScreen(
                         groupShape(index, day.entries.size),
                         is24Hour = is24Hour,
                         onClick = { onOpen(entry) },
-                        onLongClick = { deleting = entry.listKey },
+                        onLongClick = { onEdit(entry) },
                     )
                 }
             }
@@ -164,19 +155,6 @@ fun HistoryScreen(
             latest = state.today,
             onPick = viewModel::chooseDates,
             onDismiss = { pickingDates = false },
-        )
-    }
-
-    state.days.flatMap { it.entries }.find { it.listKey == deleting }?.let { entry ->
-        DeleteTransactionDialog(
-            entry = entry,
-            categories = state.categories,
-            accounts = state.accounts,
-            onConfirm = {
-                deleting = null
-                viewModel.deleter.delete(entry)
-            },
-            onDismiss = { deleting = null },
         )
     }
 }
@@ -254,14 +232,15 @@ private fun Filters(state: HistoryUiState, viewModel: HistoryViewModel, onCustom
         }
         val chosen = state.categories[choices.categoryId]
         MenuChip(
-            label = chosen?.name ?: stringResource(R.string.transaction_category),
+            label = chosen?.let { categoryPath(it, state.categories) }
+                ?: stringResource(R.string.transaction_category),
             selected = chosen != null,
         ) { close ->
             MenuItem(stringResource(R.string.history_all_categories), close) {
                 viewModel.chooseCategory(null)
             }
             state.filterCategories.forEach { category ->
-                MenuItem(categoryMenuText(category, choices.type), close) {
+                MenuItem(categoryMenuText(category, state.categories, choices.type), close) {
                     viewModel.chooseCategory(category.id)
                 }
             }
@@ -289,12 +268,13 @@ private fun Filters(state: HistoryUiState, viewModel: HistoryViewModel, onCustom
 
 /** With both types in the list, "Other" alone would not say which one is meant. */
 @Composable
-private fun categoryMenuText(category: Category, type: TransactionType?): String {
-    val name = if (category.isArchived) {
-        stringResource(R.string.category_archived_named, category.name)
-    } else {
-        category.name
-    }
+private fun categoryMenuText(
+    category: Category,
+    categories: Map<Long, Category>,
+    type: TransactionType?,
+): String {
+    val path = categoryPath(category, categories)
+    val name = if (category.isArchived) stringResource(R.string.category_archived_named, path) else path
     if (type != null) return name
     val typeName = stringResource(
         if (category.type == TransactionType.EXPENSE) R.string.type_expense else R.string.type_income,

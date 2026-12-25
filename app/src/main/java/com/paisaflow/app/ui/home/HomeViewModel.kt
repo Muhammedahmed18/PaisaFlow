@@ -18,7 +18,6 @@ import com.paisaflow.app.domain.calculation.totalBalancePaisa
 import com.paisaflow.app.domain.calculation.totalsOf
 import com.paisaflow.app.domain.model.Category
 import com.paisaflow.app.domain.period.DateRange
-import com.paisaflow.app.ui.transactions.TransactionDeleter
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,8 +53,6 @@ class HomeViewModel(
     transfers: TransferRepository,
     private val currentDate: () -> LocalDate,
 ) : ViewModel() {
-
-    val deleter = TransactionDeleter(transactions, transfers, viewModelScope)
 
     private val today = MutableStateFlow(currentDate())
 

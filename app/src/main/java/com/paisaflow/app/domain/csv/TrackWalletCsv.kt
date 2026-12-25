@@ -85,11 +85,13 @@ internal fun readTrackWalletCsv(
             if (kind == "transfer") {
                 legs.add(TransferLeg(number, date, amount.paisa, isOut, account, note))
             } else {
-                // The subcategory says more, as "Restaurant" does under "Food & Drinks".
-                val category = cell("subcategory")
-                    .ifEmpty { cell("category") }
-                    .ifEmpty { NO_CATEGORY }
-                if (category.length > MAX_CATEGORY_NAME_LENGTH) throw BadRow(CsvRowError.NAME_TOO_LONG)
+                // "Restaurant" under "Food & Drinks". A row with only one of the two has no parent.
+                val under = cell("subcategory")
+                val category = cell("category").ifEmpty { under }.ifEmpty { NO_CATEGORY }
+                val subcategory = under.takeIf { it.isNotEmpty() && nameKey(it) != nameKey(category) }
+                if (maxOf(category.length, subcategory?.length ?: 0) > MAX_CATEGORY_NAME_LENGTH) {
+                    throw BadRow(CsvRowError.NAME_TOO_LONG)
+                }
                 rows.add(
                     number to CsvRow(
                         type = if (kind == "income") CsvRowType.INCOME else CsvRowType.EXPENSE,
@@ -98,6 +100,7 @@ internal fun readTrackWalletCsv(
                         date = date.toLocalDate(),
                         time = date.timeOrNull(),
                         category = category,
+                        subcategory = subcategory,
                         note = note,
                     ),
                 )

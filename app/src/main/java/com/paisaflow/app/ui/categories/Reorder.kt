@@ -96,11 +96,12 @@ internal class ReorderState(
         val from = items.indexOfFirst { it.id == id }
         // Wait for the list to lay out the last move before making another.
         if (dragged.index != firstIndex + from) return
-        val middle = top + dragged.size / 2f
         val rows = listState.layoutInfo.visibleItemsInfo.filter { info -> items.any { it.id == info.key } }
-        // A quick drag can pass the last row, so anything beyond the ends counts as the end row.
-        val target = rows.lastOrNull { middle >= it.offset } ?: rows.firstOrNull() ?: return
-        if (target.key == id) return
+        // Rows differ in height when they have subcategories, so a place is taken only once the
+        // dragged row's leading edge passes the other's middle. That can't swap straight back.
+        val target = rows.lastOrNull { it.index > dragged.index && top + dragged.size > it.offset + it.size / 2f }
+            ?: rows.firstOrNull { it.index < dragged.index && top < it.offset + it.size / 2f }
+            ?: return
         val to = items.indexOfFirst { it.id == target.key }
         // Without this the list scrolls along when its first visible row moves.
         val first = listState.firstVisibleItemIndex

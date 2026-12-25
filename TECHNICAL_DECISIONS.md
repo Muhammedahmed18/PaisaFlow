@@ -153,6 +153,7 @@ Add entries in this format:
 | 2026-12-24 | Add and edit transaction open in a Material 3 ModalBottomSheet | Product owner's request | Uses an API marked experimental in Material 3 1.5.0; closing with unsaved input asks first |
 | 2026-12-24 | Monthly budgets move to after the MVP; multiple accounts become Phase 7 | Product owner's request | Home shows no budget card; the accounts design is reviewed before code |
 | 2026-12-24 | An account can be left out of the current balance and of income and expense figures | Product owner's request, for savings accounts | Schema version 3; period figures, later Insights and budgets included, and the current balance skip those accounts; each account's own balance does not |
+| 2026-12-24 | Subcategories, one level deep, and more category and account icons | Product owner's request | Schema version 4 adds `categories.parentId`, and version 5 indexes the transaction's category key; names stay unique within a type; icons are bundled Material Symbols (Apache 2.0) |
 
 Do not fill this log with unapproved assumptions.
 

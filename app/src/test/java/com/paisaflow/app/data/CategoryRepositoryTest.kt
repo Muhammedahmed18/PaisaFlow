@@ -128,4 +128,78 @@ class CategoryRepositoryTest {
         assertTrue(result.isFailure)
         assertEquals(listOf("Food"), names())
     }
+
+    private suspend fun find(id: Long) = checkNotNull(categories.find(id))
+
+    @Test
+    fun aSubcategoryTakesItsParentsColourAndKeepsFollowingIt() = runTest {
+        val food = food()
+        val tea = categories.add("Tea", EXPENSE, "coffee", 5, parentId = food)
+
+        assertEquals(find(food).color, find(tea).color)
+        categories.edit(food, "Food", "food", 9)
+        assertEquals(9, find(tea).color)
+    }
+
+    @Test
+    fun subcategoriesGoOneLevelDeepAndStayWithinTheirType() = runTest {
+        val food = food()
+        val tea = categories.add("Tea", EXPENSE, "coffee", 5, parentId = food)
+        val salary = categories.add("Salary", INCOME, "salary", 3)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { categories.add("Green", EXPENSE, "x", 0, parentId = tea) }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { categories.add("Bonus", EXPENSE, "x", 0, parentId = salary) }
+        }
+        val bills = categories.add("Bills", EXPENSE, "bills", 2)
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { categories.edit(food, "Food", "food", 1, parentId = bills) }
+        }
+    }
+
+    @Test
+    fun removingAParentLeavesItsSubcategoriesAsMainOnes() = runTest {
+        val food = food()
+        val tea = categories.add("Tea", EXPENSE, "coffee", 5, parentId = food)
+        transactions.add(TransactionDraft(10, EXPENSE, food, LocalDate.of(2026, 12, 24)))
+
+        assertEquals(CategoryRemoval.ARCHIVED, categories.remove(food))
+        assertNull(find(tea).parentId)
+
+        val bills = categories.add("Bills", EXPENSE, "bills", 2)
+        categories.edit(tea, "Tea", "coffee", 0, parentId = bills)
+        assertEquals(CategoryRemoval.DELETED, categories.remove(bills))
+        assertNull(find(tea).parentId)
+    }
+
+    @Test
+    fun restoringASubcategoryWhoseParentIsArchivedMakesItAMainOne() = runTest {
+        val food = food()
+        val tea = categories.add("Tea", EXPENSE, "coffee", 5, parentId = food)
+        transactions.add(TransactionDraft(10, EXPENSE, food, LocalDate.of(2026, 12, 24)))
+        transactions.add(TransactionDraft(10, EXPENSE, tea, LocalDate.of(2026, 12, 24)))
+        categories.remove(tea)
+        categories.remove(food)
+
+        categories.restore(tea)
+
+        assertNull(find(tea).parentId)
+    }
+
+    @Test
+    fun typedSubcategoriesAreCreatedWithTheCategoryOrNotAtAll() = runTest {
+        val food = categories.add("Food", EXPENSE, "food", 7, subcategories = listOf("Tea", "Sweets"))
+        val children = categories.observeAll().first().filter { it.parentId == food }
+
+        assertEquals(listOf("Tea", "Sweets"), children.map { it.name })
+        assertTrue(children.all { it.color == 7 && it.icon == "food" })
+        assertThrows(DuplicateCategoryNameException::class.java) {
+            runBlocking { categories.add("Bills", EXPENSE, "bills", 1, subcategories = listOf("Tea")) }
+        }
+        assertFalse("Bills" in names())
+        categories.edit(food, "Food", "food", 7, subcategories = listOf("Lunch"))
+        assertTrue("Lunch" in names())
+    }
 }

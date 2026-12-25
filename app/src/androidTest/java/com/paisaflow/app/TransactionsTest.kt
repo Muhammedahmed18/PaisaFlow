@@ -7,6 +7,8 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -37,7 +39,7 @@ class TransactionsTest {
     }
 
     @Test
-    fun holdingARowDeletesIt() {
+    fun holdingARowOpensItForDeleting() {
         val note = "Hold ${System.currentTimeMillis() % 100_000}"
         compose.onNodeWithContentDescription(text(R.string.transaction_add)).performClick()
         compose.waitUntilAtLeastOneExists(hasText("Food"))
@@ -51,7 +53,10 @@ class TransactionsTest {
         compose.waitUntilAtLeastOneExists(hasText(note), 5_000)
 
         compose.onNodeWithText(note).performTouchInput { longClick() }
+        compose.waitUntilAtLeastOneExists(hasText(text(R.string.transaction_edit)), 5_000)
         compose.onNodeWithText(text(R.string.category_delete_confirm)).performClick()
+        // The question's own button, over the form's.
+        compose.onAllNodesWithText(text(R.string.category_delete_confirm)).onLast().performClick()
         compose.waitUntilDoesNotExist(hasText(note), 5_000)
     }
 

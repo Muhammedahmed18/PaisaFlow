@@ -10,13 +10,15 @@ import androidx.lifecycle.viewModelScope
 import com.paisaflow.app.data.repository.CategoryRemoval
 import com.paisaflow.app.data.repository.CategoryRepository
 import com.paisaflow.app.data.repository.DuplicateCategoryNameException
+import com.paisaflow.app.domain.csv.nameKey
 import com.paisaflow.app.domain.model.Category
 import com.paisaflow.app.domain.model.CategoryColor
 import com.paisaflow.app.domain.model.CategoryIcon
 import com.paisaflow.app.domain.model.MAX_CATEGORY_NAME_LENGTH
 import com.paisaflow.app.domain.model.TransactionType
-import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
 
 sealed interface EditorError {
     data object BlankName : EditorError
@@ -31,6 +33,8 @@ enum class CategoryChange { Added, Deleted, Archived }
 private const val NAME_KEY = "name"
 private const val ICON_KEY = "icon"
 private const val COLOR_KEY = "color"
+private const val PARENT_KEY = "parent"
+private const val SUBCATEGORIES_KEY = "subcategories"
 
 /** Edits the category [categoryId], or creates one of [type] when it is null. */
 class CategoryEditorViewModel(
@@ -46,6 +50,27 @@ class CategoryEditorViewModel(
         private set
     var color by mutableIntStateOf(savedState[COLOR_KEY] ?: CategoryColor.TEAL.argb)
         private set
+
+    /** The main category this one goes under, or null. */
+    var parentId by mutableStateOf<Long?>(savedState[PARENT_KEY])
+        private set
+
+    /** The categories it can go under. Empty when it has subcategories of its own. */
+    var parents by mutableStateOf<List<Category>>(emptyList())
+        private set
+    var hasSubcategories by mutableStateOf(false)
+        private set
+
+    /** The subcategories it already has. */
+    var subcategories by mutableStateOf<List<Category>>(emptyList())
+        private set
+
+    /** Names typed for new ones, which are created when the form is saved. */
+    var newSubcategories by mutableStateOf<List<String>>(
+        savedState.get<ArrayList<String>>(SUBCATEGORIES_KEY).orEmpty(),
+    )
+        private set
+    private var allOfType: List<Category> = emptyList()
 
     /** The stored name, for the confirmation dialog. */
     var savedName by mutableStateOf("")
@@ -76,13 +101,33 @@ class CategoryEditorViewModel(
             val original = saved
             return when {
                 !isReady -> false
-                original == null ->
-                    name.isNotBlank() || icon != CategoryIcon.OTHER.key || color != CategoryColor.TEAL.argb
-                else -> name != original.name || icon != original.icon || color != original.color
+                newSubcategories.isNotEmpty() -> true
+                original == null -> name.isNotBlank() || parentId != null ||
+                    icon != CategoryIcon.OTHER.key || color != CategoryColor.TEAL.argb
+                else -> name != original.name || icon != original.icon || color != original.color ||
+                    parentId != original.parentId
             }
         }
 
     init {
+        viewModelScope.launch {
+            repository.observeAll()
+                .catch { }
+                .collect { all ->
+                    allOfType = all.filter { it.type == type }
+                    subcategories = allOfType.filter {
+                        categoryId != null && it.parentId == categoryId && !it.isArchived
+                    }
+                    hasSubcategories = all.any { it.parentId == categoryId && categoryId != null }
+                    parents = if (hasSubcategories) {
+                        emptyList()
+                    } else {
+                        all.filter {
+                            it.type == type && it.parentId == null && !it.isArchived && it.id != categoryId
+                        }
+                    }
+                }
+        }
         if (categoryId != null) write {
             val category = repository.find(categoryId)
             if (category == null || category.isArchived) {
@@ -94,6 +139,7 @@ class CategoryEditorViewModel(
                 if (NAME_KEY !in savedState) changeName(category.name)
                 if (ICON_KEY !in savedState) changeIcon(category.icon)
                 if (COLOR_KEY !in savedState) changeColor(category.color)
+                if (PARENT_KEY !in savedState) changeParent(category.parentId)
                 isInUse = repository.isInUse(categoryId)
                 isReady = true
             }
@@ -116,6 +162,31 @@ class CategoryEditorViewModel(
         savedState[COLOR_KEY] = value
     }
 
+    fun changeParent(value: Long?) {
+        parentId = value
+        savedState[PARENT_KEY] = value
+    }
+
+    /** Keeps [name] to be created on save. Returns why it can't be, or null when it was kept. */
+    fun addSubcategory(name: String): EditorError? {
+        val clean = name.trim().take(MAX_CATEGORY_NAME_LENGTH).trim()
+        if (clean.isEmpty()) return EditorError.BlankName
+        // Names are unique within a type, the ones waiting to be saved included.
+        val taken = allOfType.filter { it.id != categoryId }.map { it.name } +
+            newSubcategories + this.name.trim()
+        if (taken.any { nameKey(it) == nameKey(clean) }) return EditorError.DuplicateName
+        keepSubcategories(newSubcategories + clean)
+        return null
+    }
+
+    fun removeNewSubcategory(name: String) = keepSubcategories(newSubcategories - name)
+
+    private fun keepSubcategories(names: List<String>) {
+        newSubcategories = names
+        savedState[SUBCATEGORIES_KEY] = ArrayList(names)
+        error = null
+    }
+
     fun save() {
         if (name.isBlank()) {
             error = EditorError.BlankName
@@ -123,10 +194,17 @@ class CategoryEditorViewModel(
         }
         write {
             if (categoryId == null) {
-                repository.add(name, type, icon, color)
+                repository.add(
+                    name, type, icon, color,
+                    parentId = parentId,
+                    subcategories = newSubcategories.takeIf { parentId == null }.orEmpty(),
+                )
                 change = CategoryChange.Added
             } else {
-                repository.edit(categoryId, name, icon, color)
+                repository.edit(
+                    categoryId, name, icon, color, parentId,
+                    subcategories = newSubcategories.takeIf { parentId == null }.orEmpty(),
+                )
             }
             isFinished = true
         }

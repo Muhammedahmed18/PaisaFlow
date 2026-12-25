@@ -46,6 +46,31 @@ fun spendingByCategory(transactions: List<Transaction>, range: DateRange): List<
         .sortedWith(compareByDescending<CategorySpend> { it.paisa }.thenBy { it.categoryId })
 }
 
+/** What was spent on a main category: its own entries and those of its subcategories. */
+data class MainCategorySpend(
+    val categoryId: Long,
+    val paisa: Long,
+    /** The split, largest first, when any of it is in a subcategory. Empty otherwise. */
+    val parts: List<CategorySpend>,
+)
+
+/** [spendingByCategory] added up by main category. [parentOf] gives a subcategory's parent. */
+fun spendingByMainCategory(
+    transactions: List<Transaction>,
+    range: DateRange,
+    parentOf: (categoryId: Long) -> Long?,
+): List<MainCategorySpend> =
+    spendingByCategory(transactions, range)
+        .groupBy { parentOf(it.categoryId) ?: it.categoryId }
+        .map { (main, parts) ->
+            MainCategorySpend(
+                categoryId = main,
+                paisa = parts.fold(0L) { sum, part -> Math.addExact(sum, part.paisa) },
+                parts = if (parts.all { it.categoryId == main }) emptyList() else parts,
+            )
+        }
+        .sortedWith(compareByDescending<MainCategorySpend> { it.paisa }.thenBy { it.categoryId })
+
 /** [part] as a whole percentage of [total], halves rounded up. */
 fun percentOf(part: Long, total: Long): Int {
     if (total <= 0) return 0

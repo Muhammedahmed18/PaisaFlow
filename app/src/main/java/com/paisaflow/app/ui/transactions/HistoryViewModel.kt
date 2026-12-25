@@ -20,6 +20,7 @@ import com.paisaflow.app.domain.calculation.filterTransactions
 import com.paisaflow.app.domain.model.Category
 import com.paisaflow.app.domain.model.Transaction
 import com.paisaflow.app.domain.model.TransactionType
+import com.paisaflow.app.domain.model.categoryPath
 import com.paisaflow.app.domain.period.DateRange
 import java.time.LocalDate
 import java.time.YearMonth
@@ -82,8 +83,6 @@ class HistoryViewModel(
     private val savedState: SavedStateHandle,
     private val currentDate: () -> LocalDate,
 ) : ViewModel() {
-
-    val deleter = TransactionDeleter(transactions, transfers, viewModelScope)
 
     /** Kept outside [state] so that the search box never lags behind the keyboard. */
     var query by mutableStateOf(savedState[QUERY_KEY] ?: "")
@@ -149,7 +148,12 @@ class HistoryViewModel(
                 chosen.transfersOnly,
             )
             val shown = mergeNewestFirst(
-                filterTransactions(all, byId.mapValues { it.value.name }, filter),
+                filterTransactions(
+                    all,
+                    byId.mapValues { categoryPath(it.value, byId) },
+                    filter,
+                    allCategories.mapNotNull { category -> category.parentId?.let { category.id to it } }.toMap(),
+                ),
                 filterTransfers(allTransfers, accountsById.mapValues { it.value.name }, filter),
             )
             HistoryUiState(
@@ -157,9 +161,13 @@ class HistoryViewModel(
                 days = shown.groupBy { it.date }.map { (date, rows) -> HistoryDay(date, rows) },
                 categories = byId,
                 accounts = accountsById,
-                filterCategories = allCategories.filter {
-                    chosen.type == null || it.type == chosen.type
-                },
+                filterCategories = allCategories
+                    .filter { chosen.type == null || it.type == chosen.type }
+                    // Each subcategory right after the category it is under.
+                    .let { offered ->
+                        val children = offered.filter { it.parentId != null }.groupBy { it.parentId }
+                        offered.filter { it.parentId == null }.flatMap { listOf(it) + children[it.id].orEmpty() }
+                    },
                 today = currentDate(),
                 isLedgerEmpty = all.isEmpty() && allTransfers.isEmpty(),
                 isLoading = false,

@@ -88,7 +88,7 @@ class CsvRepositoryTest {
 
         val done = phone.import(file)
         assertEquals(listOf("Bank", "Wallet"), done.newAccounts.sorted())
-        assertEquals(listOf(NewCategory("Cafe", TransactionType.EXPENSE)), done.newCategories)
+        assertEquals(listOf(NewCategory("Cafe", TransactionType.EXPENSE, parent = "Food")), done.newCategories)
         assertEquals(3, phone.count())
         assertTrue(ImportedBalance("Bank", 70_000, true) in done.balances)
         assertTrue(ImportedBalance("Wallet", 20_000, true) in done.balances)
@@ -228,5 +228,46 @@ class CsvRepositoryTest {
         assertEquals(listOf("Old"), summary.restoredAccounts)
         assertEquals(emptyList<NewCategory>(), summary.newCategories)
         assertEquals(false, phone.accounts.find(old)!!.isArchived)
+    }
+
+    @Test
+    fun subcategoriesSurviveExportAndImportUnderTheirParents() = runTest {
+        val old = phone()
+        val food = old.category(TransactionType.EXPENSE, "Food")
+        val tea = old.categories.add("Tea", TransactionType.EXPENSE, "coffee", 0, parentId = food.id)
+        old.transactions.add(TransactionDraft(500, TransactionType.EXPENSE, tea, today))
+        old.transactions.add(TransactionDraft(900, TransactionType.EXPENSE, food.id, today))
+        val file = old.export()
+        assertTrue(file.contains("Food,Tea,"))
+
+        val new = phone()
+        val done = new.import(file)
+
+        assertEquals(listOf(NewCategory("Tea", TransactionType.EXPENSE, parent = "Food")), done.newCategories)
+        val parent = new.category(TransactionType.EXPENSE, "Food")
+        val child = new.category(TransactionType.EXPENSE, "Tea")
+        assertEquals(parent.id, child.parentId)
+        assertEquals(parent.color, child.color)
+        assertEquals(
+            setOf(child.id, parent.id),
+            new.transactions.observeAll().first().map { it.categoryId }.toSet(),
+        )
+        // Nothing is added a second time.
+        assertEquals(2, new.preview(file).duplicates)
+    }
+
+    @Test
+    fun anImportDoesNotMoveACategoryThatIsAlreadyThere() = runTest {
+        val phone = phone()
+        phone.categories.add("Cafe", TransactionType.EXPENSE, "coffee", 0)
+        val file = """
+            Date,Transaction,Account,Currency,Amount,Amount_PKR,Category,Subcategory,Note
+            2026-03-05T12:00:00,Expense,Cash,PKR,-100,-100,Food,Cafe,
+        """.trimIndent()
+
+        val done = phone.import(file)
+
+        assertTrue(done.newCategories.isEmpty())
+        assertEquals(null, phone.category(TransactionType.EXPENSE, "Cafe").parentId)
     }
 }

@@ -159,4 +159,24 @@ class CategoryViewModelTest {
         viewModel.selectType(INCOME)
         assertEquals(listOf("Salary"), next { it.type == INCOME }.active.map { it.name })
     }
+
+    @Test
+    fun typedSubcategoriesAreCreatedOnSave() {
+        runBlocking { categories.add("Fuel", EXPENSE, "fuel", 1) }
+        val editor = editor(null)
+        editor.changeName("Food")
+
+        assertEquals(EditorError.BlankName, editor.addSubcategory("  "))
+        assertEquals(EditorError.DuplicateName, editor.addSubcategory("food"))
+        assertEquals(null, editor.addSubcategory(" Tea "))
+        assertEquals(EditorError.DuplicateName, editor.addSubcategory("TEA"))
+        editor.addSubcategory("Snacks")
+        editor.removeNewSubcategory("Snacks")
+        assertEquals(1, stored().size)
+        editor.save()
+        waitUntil { editor.isFinished }
+
+        val food = stored().single { it.name == "Food" }
+        assertEquals(listOf("Tea"), stored().filter { it.parentId == food.id }.map { it.name })
+    }
 }

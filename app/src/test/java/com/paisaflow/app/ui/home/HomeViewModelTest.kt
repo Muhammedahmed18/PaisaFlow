@@ -1,6 +1,5 @@
 package com.paisaflow.app.ui.home
 
-import com.paisaflow.app.R
 import com.paisaflow.app.data.TestClock
 import com.paisaflow.app.data.inMemoryDatabase
 import com.paisaflow.app.data.repository.CategoryRepository
@@ -18,7 +17,6 @@ import com.paisaflow.app.domain.model.TransactionType.INCOME
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -118,21 +116,6 @@ class HomeViewModelTest {
         assertEquals(listOf(300L, 200L, 100L), after.recent.map { it.amountPaisa })
         assertEquals(-600, after.balancePaisa)
         assertEquals(Totals(0, 600), after.month)
-    }
-
-    @Test
-    fun deletingFromTheListUpdatesTheFiguresAndSaysSo() {
-        val id = runBlocking { add(900, today) }
-        val model = viewModel()
-        model.await { it.recent.size == 1 }
-
-        model.deleter.delete(model.await { true }.recent.single { it.id == id })
-        val state = model.await { it.recent.isEmpty() }
-
-        assertEquals(0, state.balancePaisa)
-        assertEquals(Totals(0, 0), state.month)
-        runBlocking { withTimeout(5_000) { while (model.deleter.message == null) delay(5) } }
-        assertEquals(R.string.transaction_deleted, model.deleter.message)
     }
 
     @Test

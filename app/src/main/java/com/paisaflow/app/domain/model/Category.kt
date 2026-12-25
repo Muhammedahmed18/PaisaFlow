@@ -15,4 +15,12 @@ data class Category(
     val isArchived: Boolean,
     val createdAt: Instant,
     val updatedAt: Instant,
+    /** The category this one is a subcategory of, or null for a main category. */
+    val parentId: Long? = null,
 )
+
+/** "Food · Restaurant" for a subcategory, and the name alone for a main category. */
+fun categoryPath(category: Category, byId: Map<Long, Category>): String {
+    val parent = category.parentId?.let(byId::get) ?: return category.name
+    return "${parent.name} · ${category.name}"
+}

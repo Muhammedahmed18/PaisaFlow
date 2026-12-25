@@ -189,12 +189,12 @@ fun PaisaFlowApp(
                             },
                             onAdd = { open(key, TransactionEditorKey(null)) },
                             onOpen = { open(key, detailsKey(it)) },
+                            onEdit = { open(key, editorKey(it)) },
                             onOpenAccount = {
                                 accountRequest = it
                                 backStack.switchTopLevel(TopLevelDestination.History, start)
                             },
                             snackbar = snackbar,
-                            onMessage = ::confirm,
                         )
                         TopLevelDestination.Settings -> SettingsScreen(
                             viewModel = viewModel { SettingsViewModel(container.preferences) },
@@ -225,10 +225,10 @@ fun PaisaFlowApp(
                             },
                             onAdd = { open(key, TransactionEditorKey(null)) },
                             onOpen = { open(key, detailsKey(it)) },
+                            onEdit = { open(key, editorKey(it)) },
                             accountRequest = accountRequest,
                             onAccountRequestTaken = { accountRequest = null },
                             snackbar = snackbar,
-                            onMessage = ::confirm,
                         )
                         TopLevelDestination.Insights -> InsightsScreen(
                             viewModel = viewModel {
@@ -314,9 +314,13 @@ fun PaisaFlowApp(
                                     key.isTransfer,
                                 )
                             },
-                            onClose = { saved ->
-                                if (saved != null) confirm(saved)
+                            onClose = { message, deleted ->
+                                if (message != null) confirm(message)
                                 close(key)
+                                // The details of a deleted entry have nothing left to show.
+                                if (deleted && key.id != null) {
+                                    backStack.remove(TransactionDetailsKey(key.id, key.isTransfer))
+                                }
                             },
                             onAddCategory = { open(key, CategoryEditorKey(null, it)) },
                             onAddAccount = { open(key, AccountEditorKey(null)) },
@@ -354,6 +358,8 @@ fun PaisaFlowApp(
 }
 
 private fun NavKey.isSheet() = this is TransactionEditorKey || this is CategoryEditorKey || this is AccountEditorKey
+
+private fun editorKey(entry: LedgerEntry) = TransactionEditorKey(entry.id, entry is Transfer)
 
 private fun detailsKey(entry: LedgerEntry) = TransactionDetailsKey(entry.id, entry is Transfer)
 

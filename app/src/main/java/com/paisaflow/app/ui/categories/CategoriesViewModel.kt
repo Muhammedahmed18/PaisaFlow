@@ -18,7 +18,10 @@ import kotlinx.coroutines.launch
 
 data class CategoriesUiState(
     val type: TransactionType = TransactionType.EXPENSE,
+    /** The main categories, in the user's order. */
     val active: List<Category> = emptyList(),
+    /** By the id of the category they are under. */
+    val subcategories: Map<Long?, List<Category>> = emptyMap(),
     val archived: List<Category> = emptyList(),
     val isLoading: Boolean = true,
     val loadFailed: Boolean = false,
@@ -46,7 +49,8 @@ class CategoriesViewModel(
             val (archived, active) = all.orEmpty().filter { it.type == type }.partition { it.isArchived }
             CategoriesUiState(
                 type = type,
-                active = active,
+                active = active.filter { it.parentId == null },
+                subcategories = active.filter { it.parentId != null }.groupBy { it.parentId },
                 archived = archived,
                 isLoading = false,
                 loadFailed = all == null,

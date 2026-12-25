@@ -25,13 +25,18 @@ fun filterTransactions(
     transactions: List<Transaction>,
     categoryNames: Map<Long, String>,
     filter: TransactionFilter,
+    /** Subcategory id to parent id, so that filtering by a category includes what is under it. */
+    parentIds: Map<Long, Long> = emptyMap(),
 ): List<Transaction> {
     val query = filter.query.trim()
     if (filter.transfersOnly) return emptyList()
     return transactions.filter { transaction ->
         (filter.accountId == null || transaction.accountId == filter.accountId) &&
             (filter.type == null || transaction.type == filter.type) &&
-            (filter.categoryId == null || transaction.categoryId == filter.categoryId) &&
+            (
+                filter.categoryId == null || transaction.categoryId == filter.categoryId ||
+                    parentIds[transaction.categoryId] == filter.categoryId
+                ) &&
             (filter.range == null || transaction.date in filter.range) &&
             (
                 query.isEmpty() ||

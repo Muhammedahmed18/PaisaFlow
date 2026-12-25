@@ -12,9 +12,10 @@ import com.paisaflow.app.data.repository.AccountRepository
 import com.paisaflow.app.data.repository.CategoryRepository
 import com.paisaflow.app.data.repository.TransactionRepository
 import com.paisaflow.app.data.repository.TransferRepository
-import com.paisaflow.app.domain.model.MAX_NOTE_LENGTH
 import com.paisaflow.app.domain.model.Account
 import com.paisaflow.app.domain.model.Category
+import com.paisaflow.app.domain.model.LedgerEntry
+import com.paisaflow.app.domain.model.MAX_NOTE_LENGTH
 import com.paisaflow.app.domain.model.Transaction
 import com.paisaflow.app.domain.model.TransactionDraft
 import com.paisaflow.app.domain.model.TransactionType
@@ -133,6 +134,10 @@ class TransactionEditorViewModel(
     var isSaved by mutableStateOf(false)
         private set
 
+    /** True after the entry was deleted from the form. */
+    var isDeleted by mutableStateOf(false)
+        private set
+
     /** True when there is nothing left to do and the screen should close. */
     var isFinished by mutableStateOf(false)
         private set
@@ -178,6 +183,34 @@ class TransactionEditorViewModel(
         get() = allCategories.filter {
             it.type == type && (!it.isArchived || it.id == keptCategoryId)
         }
+
+    /** The first level of [choices]. A choice whose parent is not offered stands on its own. */
+    val mainChoices: List<Category>
+        get() {
+            val offered = choices
+            val ids = offered.map { it.id }.toSet()
+            return offered.filter { it.parentId == null || it.parentId !in ids }
+        }
+
+    /** The main category of the chosen one, which is itself when it is not a subcategory. */
+    val mainCategoryId: Long?
+        get() {
+            val chosen = choices.find { it.id == categoryId } ?: return null
+            return chosen.parentId?.takeIf { parent -> choices.any { it.id == parent } } ?: chosen.id
+        }
+
+    /** What can be picked under the chosen category. */
+    val subChoices: List<Category>
+        get() = mainCategoryId?.let { main -> choices.filter { it.parentId == main } }.orEmpty()
+
+    /** For naming a category by its whole path. */
+    val categoriesById: Map<Long, Category>
+        get() = allCategories.associateBy { it.id }
+
+    /** Picking a subcategory is optional, so picking it again goes back to the category. */
+    fun toggleSubcategory(category: Category) {
+        changeCategory(if (categoryId == category.id) category.parentId!! else category.id)
+    }
 
     /** The latest day the date picker allows. */
     val latestDate: LocalDate get() = maxOf(currentDate(), date)
@@ -331,6 +364,33 @@ class TransactionEditorViewModel(
         note = value.take(MAX_NOTE_LENGTH)
         savedState[NOTE_KEY] = note
     }
+
+    /** Deletes the saved entry being edited, then closes. */
+    fun delete() {
+        val id = transactionId ?: return
+        if (!isReady || isBusy || isFinished) return
+        isBusy = true
+        failed = false
+        viewModelScope.launch {
+            try {
+                isDeleted = if (isTransferEntry) transfers.delete(id) else transactions.delete(id)
+                isFinished = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failed = true
+            } finally {
+                isBusy = false
+            }
+        }
+    }
+
+    /** The entry as it is stored, for the question asked before deleting it. */
+    val savedEntry: LedgerEntry?
+        get() = original ?: originalTransfer
+
+    val accountsById: Map<Long, Account>
+        get() = allAccounts.associateBy { it.id }
 
     fun save() {
         if (!isReady || isBusy || isFinished) return

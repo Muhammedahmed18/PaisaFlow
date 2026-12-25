@@ -33,6 +33,13 @@ val AccountIcon.drawableRes: Int
         AccountIcon.WALLET -> R.drawable.ic_wallet
         AccountIcon.CARD -> R.drawable.ic_account_card
         AccountIcon.SAVINGS -> R.drawable.ic_account_savings
+        AccountIcon.MOBILE_WALLET -> R.drawable.ic_account_mobile_wallet
+        AccountIcon.SAFE -> R.drawable.ic_account_safe
+        AccountIcon.GOLD -> R.drawable.ic_account_gold
+        AccountIcon.INVESTMENT -> R.drawable.ic_account_investment
+        AccountIcon.CRYPTO -> R.drawable.ic_account_crypto
+        AccountIcon.SHARED -> R.drawable.ic_account_shared
+        AccountIcon.SHOP -> R.drawable.ic_account_shop
     }
 
 @get:StringRes
@@ -43,6 +50,13 @@ val AccountIcon.labelRes: Int
         AccountIcon.WALLET -> R.string.account_icon_wallet
         AccountIcon.CARD -> R.string.account_icon_card
         AccountIcon.SAVINGS -> R.string.account_icon_savings
+        AccountIcon.MOBILE_WALLET -> R.string.account_icon_mobile_wallet
+        AccountIcon.SAFE -> R.string.account_icon_safe
+        AccountIcon.GOLD -> R.string.account_icon_gold
+        AccountIcon.INVESTMENT -> R.string.account_icon_investment
+        AccountIcon.CRYPTO -> R.string.account_icon_crypto
+        AccountIcon.SHARED -> R.string.account_icon_shared
+        AccountIcon.SHOP -> R.string.account_icon_shop
     }
 
 /** The account's name, saying so when it is archived. */

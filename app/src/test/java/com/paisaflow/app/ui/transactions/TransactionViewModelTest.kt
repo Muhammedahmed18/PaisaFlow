@@ -325,4 +325,32 @@ class TransactionViewModelTest {
         history.chooseTransfers()
         assertFalse(entries { list -> list == 1 && history.state.value.choices.transfersOnly }.single() is Transaction)
     }
+
+    @Test
+    fun aSubcategoryIsOfferedUnderItsCategoryAndCanBeTakenOffAgain() {
+        val tea = runBlocking { categories.add("Tea", EXPENSE, "coffee", 1, parentId = food) }
+        val editor = editor(null)
+
+        assertEquals(listOf(food), editor.mainChoices.map { it.id })
+        assertTrue(editor.subChoices.isEmpty())
+        editor.changeCategory(food)
+        val child = editor.subChoices.single()
+        editor.toggleSubcategory(child)
+        assertEquals(tea, editor.categoryId)
+        assertEquals(food, editor.mainCategoryId)
+        editor.toggleSubcategory(child)
+        assertEquals(food, editor.categoryId)
+    }
+
+    @Test
+    fun deletingFromTheFormRemovesTheEntry() {
+        val id = runBlocking { transactions.add(draft()) }
+        val editor = editor(id)
+
+        editor.delete()
+        waitUntil { editor.isFinished }
+
+        assertTrue(editor.isDeleted)
+        assertTrue(stored().isEmpty())
+    }
 }

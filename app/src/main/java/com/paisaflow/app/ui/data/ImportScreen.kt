@@ -222,7 +222,8 @@ private fun ColumnScope.Preview(state: ImportState.Preview, viewModel: ImportVie
                 Names(
                     R.string.csv_new_categories,
                     summary.newCategories.map {
-                        "${it.name} (${if (it.type == TransactionType.EXPENSE) expense else income})"
+                        val name = it.parent?.let { parent -> "$parent · ${it.name}" } ?: it.name
+                        "$name (${if (it.type == TransactionType.EXPENSE) expense else income})"
                     },
                 )
             }

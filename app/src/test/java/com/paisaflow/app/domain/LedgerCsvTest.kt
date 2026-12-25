@@ -55,7 +55,7 @@ class LedgerCsvTest {
             listOf(CsvRow(CsvRowType.EXPENSE, 100, "Cash", today, category = "Food", note = "=HYPERLINK(1)")),
             Currency.PKR,
         )
-        assertEquals("'=HYPERLINK(1)", parseCsv(file)[1][8])
+        assertEquals("'=HYPERLINK(1)", parseCsv(file)[1][9])
     }
 
     @Test

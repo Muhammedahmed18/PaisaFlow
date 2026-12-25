@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
@@ -51,6 +53,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.paisaflow.app.R
 import com.paisaflow.app.domain.model.Category
+import com.paisaflow.app.domain.model.CategoryIcon
 import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.ui.components.ToggleRow
 
@@ -136,6 +139,8 @@ fun CategoriesContent(
                             val held = reorder.isHeld(category.id)
                             CategoryRow(
                                 category = category,
+                                subcategories = state.subcategories[category.id].orEmpty(),
+                                onEditSubcategory = onEdit,
                                 shape = if (held) RoundedCornerShape(24.dp) else groupShape(index, reorder.items.size),
                                 lifted = reorder.isDragging(category.id),
                                 modifier = if (held) {
@@ -233,6 +238,8 @@ private fun CategoryRow(
     shape: Shape,
     modifier: Modifier = Modifier,
     lifted: Boolean = false,
+    subcategories: List<Category> = emptyList(),
+    onEditSubcategory: (Category) -> Unit = {},
     action: @Composable () -> Unit,
 ) {
     val elevation by animateDpAsState(if (lifted) 6.dp else 0.dp, label = "elevation")
@@ -263,11 +270,28 @@ private fun CategoryRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CategoryTile(category.icon, category.color)
-            Text(
-                text = category.name,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-            )
+            Column(modifier = Modifier.weight(1f).padding(vertical = if (subcategories.isEmpty()) 0.dp else 12.dp)) {
+                Text(text = category.name, style = MaterialTheme.typography.bodyLarge)
+                if (subcategories.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        subcategories.forEach { child ->
+                            val label = stringResource(R.string.category_edit, child.name)
+                            AssistChip(
+                                onClick = { onEditSubcategory(child) },
+                                label = { Text(child.name) },
+                                leadingIcon = {
+                                    Icon(
+                                        painterResource(CategoryIcon.fromKey(child.icon).drawableRes),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                                modifier = Modifier.semantics { contentDescription = label },
+                            )
+                        }
+                    }
+                }
+            }
             action()
         }
     }

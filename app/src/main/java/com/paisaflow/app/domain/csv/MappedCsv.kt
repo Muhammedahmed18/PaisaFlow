@@ -41,6 +41,7 @@ private class Entry(
     val account: String,
     val toAccount: String?,
     val category: String?,
+    val subcategory: String?,
     val note: String?,
     /** For income and expenses named by a type column: whether the amount had a minus. */
     val typedSign: Boolean?,
@@ -134,7 +135,9 @@ internal fun readMappedCsv(
 
             val account = cell(ImportField.ACCOUNT).ifEmpty { mapping.defaultAccount.trim() }
             if (account.isEmpty()) throw BadRow(CsvRowError.ACCOUNT_MISSING)
-            val category = cell(ImportField.SUBCATEGORY).ifEmpty { cell(ImportField.CATEGORY) }
+            val under = cell(ImportField.SUBCATEGORY)
+            val category = cell(ImportField.CATEGORY).ifEmpty { under }
+            val subcategory = under.takeIf { it.isNotEmpty() && nameKey(it) != nameKey(category) }
             val note = cell(ImportField.NOTE)
 
             entries.add(
@@ -149,6 +152,9 @@ internal fun readMappedCsv(
                     toAccount = toText.takeIf { it.isNotEmpty() }?.let { short(it, MAX_ACCOUNT_NAME_LENGTH) },
                     category = category.takeIf { it.isNotEmpty() }?.let {
                         // In a transfer this cell may name the other account.
+                        short(it, if (transfer) MAX_ACCOUNT_NAME_LENGTH else MAX_CATEGORY_NAME_LENGTH)
+                    },
+                    subcategory = subcategory?.let {
                         short(it, if (transfer) MAX_ACCOUNT_NAME_LENGTH else MAX_CATEGORY_NAME_LENGTH)
                     },
                     note = note.takeIf { it.isNotEmpty() }?.let { short(it, MAX_NOTE_LENGTH) },
@@ -193,6 +199,7 @@ internal fun readMappedCsv(
                 date = entry.date,
                 time = entry.time,
                 category = entry.category?.take(MAX_CATEGORY_NAME_LENGTH)?.trim() ?: NO_CATEGORY,
+                subcategory = entry.subcategory?.take(MAX_CATEGORY_NAME_LENGTH)?.trim(),
                 note = entry.note,
             ),
         )
@@ -223,7 +230,7 @@ internal fun readMappedCsv(
             addTransfer(minOf(out.number, match.number), out.account, match.account, out, out.note ?: match.note)
         }
         for (entry in rest + ins) {
-            val other = entry.toAccount ?: entry.category?.let { accounts[nameKey(it)] }
+            val other = entry.toAccount ?: (entry.subcategory ?: entry.category)?.let { accounts[nameKey(it)] }
                 ?.takeIf { nameKey(it) != nameKey(entry.account) }
             when {
                 other != null && nameKey(other) == nameKey(entry.account) ->

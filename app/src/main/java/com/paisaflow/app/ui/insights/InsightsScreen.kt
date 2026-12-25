@@ -2,6 +2,7 @@ package com.paisaflow.app.ui.insights
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -286,6 +288,7 @@ private fun CategoryCard(state: InsightsUiState) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         state.spending.forEach { share ->
+            var open by rememberSaveable(share.category.id) { mutableStateOf(false) }
             val percent = percentOf(share.paisa, spent)
             val amount = formatMoney(share.paisa, currency)
             // The bar shows the share only by its length, so the spoken text says it.
@@ -294,14 +297,50 @@ private fun CategoryCard(state: InsightsUiState) {
             } else {
                 stringResource(R.string.insights_row_spoken, share.category.name, amount, percent)
             }
+            val split = share.parts.isNotEmpty()
+            val toggle = stringResource(if (open) R.string.insights_hide_split else R.string.insights_show_split)
             AmountBar(
-                label = share.category.name,
+                label = if (split) share.category.name + if (open) "  ▴" else "  ▾" else share.category.name,
                 paisa = share.paisa,
                 of = spent,
                 color = MaterialTheme.colorScheme.primary,
                 height = 10.dp,
-                modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
+                modifier = if (split) {
+                    Modifier
+                        .clickable(onClickLabel = toggle) { open = !open }
+                        .clearAndSetSemantics {
+                            contentDescription = spoken
+                            onClick(toggle) {
+                                open = !open
+                                true
+                            }
+                        }
+                } else {
+                    Modifier.clearAndSetSemantics { contentDescription = spoken }
+                },
             )
+            if (split && open) {
+                Column(
+                    modifier = Modifier.padding(start = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    share.parts.forEach { part ->
+                        AmountBar(
+                            // The category's own entries are those with no subcategory.
+                            label = if (part.category.id == share.category.id) {
+                                stringResource(R.string.insights_no_subcategory)
+                            } else {
+                                part.category.name
+                            },
+                            paisa = part.paisa,
+                            of = share.paisa,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            height = 6.dp,
+                            modifier = Modifier.semantics(mergeDescendants = true) {},
+                        )
+                    }
+                }
+            }
         }
     }
 }

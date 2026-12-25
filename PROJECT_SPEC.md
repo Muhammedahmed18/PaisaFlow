@@ -67,6 +67,8 @@ Users must be able to:
 - View transaction details.
 - Edit a transaction.
 - Delete a transaction with an appropriate confirmation.
+- Press and hold a transaction in a list to edit it; the edit form also offers Delete (changed 2026-12-24).
+- A category can have subcategories, one level deep; picking one is optional (added 2026-12-24).
 - Browse transaction history.
 - Search and filter by type, category, and date range.
 
@@ -104,7 +106,7 @@ Users must be able to:
 ### 4.7 CSV export and import (added 2026-12-24)
 
 - The user can export opening balances, income, expenses and transfers to a CSV file, and import a file in the same format.
-- The app also imports a TrackWallet export (added 2026-12-24): a subcategory becomes the category, the two rows of a transfer become one transfer, and the preview is shown first as for any import.
+- The app also imports a TrackWallet export (added 2026-12-24): a subcategory stays under its category, the two rows of a transfer become one transfer, and the preview is shown first as for any import.
 - The app imports other apps' CSV files (added 2026-12-24): it guesses the separator, encoding, header line, date and number formats, and the user confirms what each column holds. Rows that cannot be read are listed, and the user may choose to skip them; the save is all or nothing. Excel and PDF files are not read, and nothing is converted between currencies.
 - Import shows a preview first, skips entries already present, and applies everything or nothing.
 - Files are chosen with the Android file picker. No permission or internet access is needed.

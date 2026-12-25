@@ -33,6 +33,7 @@ import com.paisaflow.app.R
 import com.paisaflow.app.domain.model.Transaction
 import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.model.Transfer
+import com.paisaflow.app.domain.model.categoryPath
 import com.paisaflow.app.domain.money.formatMoney
 import com.paisaflow.app.domain.money.formatSignedMoney
 import com.paisaflow.app.ui.accounts.accountName
@@ -110,11 +111,8 @@ fun TransactionDetailsContent(
                     modifier = Modifier.padding(bottom = 16.dp),
                 )
                 val categoryName = category?.let {
-                    if (it.isArchived) {
-                        stringResource(R.string.category_archived_named, it.name)
-                    } else {
-                        it.name
-                    }
+                    val path = categoryPath(it, shown.categories)
+                    if (it.isArchived) stringResource(R.string.category_archived_named, path) else path
                 }.orEmpty()
                 val names = when (entry) {
                     is Transaction -> listOf(

@@ -54,7 +54,6 @@ import com.paisaflow.app.domain.money.formatMoney
 import com.paisaflow.app.ui.categories.groupShape
 import com.paisaflow.app.ui.components.LocalCurrency
 import com.paisaflow.app.ui.components.isLargeText
-import com.paisaflow.app.ui.transactions.DeleteTransactionDialog
 import com.paisaflow.app.ui.transactions.LedgerRow
 import com.paisaflow.app.ui.transactions.amountColor
 import com.paisaflow.app.ui.transactions.formatDayHeading
@@ -66,9 +65,9 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     onAdd: () -> Unit,
     onOpen: (LedgerEntry) -> Unit,
+    onEdit: (LedgerEntry) -> Unit,
     onOpenAccount: (Long) -> Unit,
     snackbar: SnackbarHostState,
-    onMessage: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -77,16 +76,6 @@ fun HomeScreen(
         onPauseOrDispose {}
     }
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
-
-    // The row held down, while the user is asked whether to delete it.
-    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
-    val message = viewModel.deleter.message
-    LaunchedEffect(message) {
-        if (message != null) {
-            onMessage(message)
-            viewModel.deleter.messageShown()
-        }
-    }
 
     // Its own Scaffold, so that the Add button moves up while a confirmation shows under it.
     Scaffold(
@@ -140,26 +129,13 @@ fun HomeScreen(
                                 groupShape(index, onDay.size),
                                 is24Hour = is24Hour,
                                 onClick = { onOpen(entry) },
-                                onLongClick = { deleting = entry.listKey },
+                                onLongClick = { onEdit(entry) },
                             )
                         }
                     }
                 }
             }
         }
-    }
-
-    state.recent.find { it.listKey == deleting }?.let { entry ->
-        DeleteTransactionDialog(
-            entry = entry,
-            categories = state.categories,
-            accounts = state.accounts,
-            onConfirm = {
-                deleting = null
-                viewModel.deleter.delete(entry)
-            },
-            onDismiss = { deleting = null },
-        )
     }
 }
 

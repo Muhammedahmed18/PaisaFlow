@@ -30,6 +30,7 @@ import com.paisaflow.app.domain.model.LedgerEntry
 import com.paisaflow.app.domain.model.Transaction
 import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.model.Transfer
+import com.paisaflow.app.domain.model.categoryPath
 import com.paisaflow.app.domain.money.formatMoney
 import com.paisaflow.app.domain.money.formatSignedMoney
 import com.paisaflow.app.ui.accounts.accountName
@@ -81,7 +82,7 @@ internal fun LedgerRow(
     val currency = LocalCurrency.current
     val category = (entry as? Transaction)?.let { categories[it.categoryId] }
     val name = when (entry) {
-        is Transaction -> category?.name.orEmpty()
+        is Transaction -> category?.let { categoryPath(it, categories) }.orEmpty()
         is Transfer -> transferRoute(entry, accounts)
     }
     val note = entry.note
@@ -128,7 +129,7 @@ internal fun LedgerRow(
             modifier = Modifier
                 .combinedClickable(
                     onClick = onClick,
-                    onLongClickLabel = stringResource(R.string.transaction_delete),
+                    onLongClickLabel = stringResource(R.string.transaction_edit),
                     onLongClick = onLongClick,
                 )
                 .heightIn(min = 64.dp)

@@ -16,6 +16,7 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -112,6 +113,44 @@ class MigrationTest {
             val first = AccountRepository(database, TestClock()).observeAll().first().single()
             assertEquals(700, first.openingBalancePaisa)
             assertFalse(first.excludeFromTotals)
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun keepsVersion3CategoriesAsMainOnesThatCanTakeSubcategories() = runBlocking {
+        createDatabase(3, listOf(category))
+
+        val database = PaisaFlowDatabase.create(context(), TestClock())
+        try {
+            val categories = CategoryRepository(database, TestClock())
+            val kept = checkNotNull(categories.find(3))
+            assertEquals("Chai", kept.name)
+            assertNull(kept.parentId)
+            val child = categories.add("Doodh Patti", EXPENSE, "coffee", 0, parentId = 3)
+            assertEquals(3L, categories.find(child)?.parentId)
+        } finally {
+            database.close()
+        }
+    }
+
+    /** Version 4 was in the first subcategories build. */
+    @Test
+    fun keepsVersion4RecordsWhenTheCategoryKeyIsIndexed() = runBlocking {
+        createDatabase(
+            4,
+            listOf(
+                "INSERT INTO categories VALUES (3, 'Chai', 'EXPENSE', 'food', 1, 0, 0, 0, 10, 10, NULL)",
+                "INSERT INTO accounts VALUES (1, 'Cash', 'cash', 1, 700, 0, 0, 10, 10, 0)",
+                "INSERT INTO transactions VALUES (7, 250, 'EXPENSE', 3, 1, 20000, 615, 'Morning', 11, 12)",
+            ),
+        )
+
+        val database = PaisaFlowDatabase.create(context(), TestClock())
+        try {
+            val saved = TransactionRepository(database, TestClock()) { LocalDate.MAX }.observeAll().first()
+            assertEquals(listOf(250L), saved.map { it.amountPaisa })
         } finally {
             database.close()
         }

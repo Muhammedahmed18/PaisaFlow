@@ -14,7 +14,7 @@ import java.time.LocalTime
 const val MAX_CSV_ROWS = 100_000
 
 private val COLUMNS = listOf(
-    "type", "date", "time", "amount", "currency", "account", "to_account", "category", "note", "left_out",
+    "type", "date", "time", "amount", "currency", "account", "to_account", "category", "subcategory", "note", "left_out",
 )
 internal val REQUIRED_LEDGER_COLUMNS = listOf("type", "date", "amount", "account")
 
@@ -35,7 +35,12 @@ data class CsvRow(
     val note: String? = null,
     /** Opening balance rows only. */
     val leftOut: Boolean = false,
-)
+    /** Set when the entry is in a subcategory of [category]. */
+    val subcategory: String? = null,
+) {
+    /** The category the entry is filed under: the subcategory when there is one. */
+    val leafCategory: String? get() = subcategory ?: category
+}
 
 enum class CsvRowError {
     TYPE,
@@ -109,6 +114,7 @@ fun writeLedgerCsv(rows: List<CsvRow>, currency: Currency): String = buildString
                     guardText(row.account),
                     guardText(row.toAccount.orEmpty()),
                     guardText(row.category.orEmpty()),
+                    guardText(row.subcategory.orEmpty()),
                     guardText(row.note.orEmpty()),
                     if (row.type != CsvRowType.OPENING) "" else if (row.leftOut) "yes" else "no",
                 ),
@@ -199,13 +205,21 @@ private fun readRow(cell: (String) -> String, today: LocalDate): CsvRow {
 
     var toAccount: String? = null
     var category: String? = null
+    var subcategory: String? = null
     if (type == CsvRowType.TRANSFER) {
         toAccount = name("to_account", CsvRowError.TO_ACCOUNT_MISSING, MAX_ACCOUNT_NAME_LENGTH)
         if (nameKey(toAccount) == nameKey(account)) throw BadRow(CsvRowError.SAME_ACCOUNT)
     } else {
         category = name("category", CsvRowError.CATEGORY_MISSING, MAX_CATEGORY_NAME_LENGTH)
+        if (unguardText(cell("subcategory")).isNotBlank()) {
+            subcategory = name("subcategory", CsvRowError.CATEGORY_MISSING, MAX_CATEGORY_NAME_LENGTH)
+                .takeIf { nameKey(it) != nameKey(category) }
+        }
     }
-    return CsvRow(type, amount.paisa, account, date, time, toAccount, category, note)
+    return CsvRow(
+        type, amount.paisa, account, date, time, toAccount, category, note,
+        subcategory = subcategory,
+    )
 }
 
 private fun readDate(text: String): LocalDate {

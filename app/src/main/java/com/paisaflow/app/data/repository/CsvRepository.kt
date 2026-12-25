@@ -28,7 +28,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** A category an import would create. */
-data class NewCategory(val name: String, val type: TransactionType)
+data class NewCategory(
+    val name: String,
+    val type: TransactionType,
+    /** The main category it is created under, if any. */
+    val parent: String? = null,
+)
 
 /** What an account holds once the import is done. */
 data class ImportedBalance(val account: String, val balancePaisa: Long, val isNew: Boolean)
@@ -133,7 +138,7 @@ class CsvRepository(
     private suspend fun ledgerRows(): List<CsvRow> {
         val accounts = database.accountDao().getAll()
         val accountNames = accounts.associate { it.id to it.name }
-        val categoryNames = database.categoryDao().getAll().associate { it.id to it.name }
+        val allCategories = database.categoryDao().getAll().associateBy { it.id }
 
         val openings = accounts.map {
             CsvRow(
@@ -150,7 +155,9 @@ class CsvRepository(
                 account = accountNames.getValue(it.accountId),
                 date = LocalDate.ofEpochDay(it.dateEpochDay),
                 time = it.minuteOfDay?.toTime(),
-                category = categoryNames.getValue(it.categoryId),
+                category = allCategories.getValue(it.categoryId)
+                    .let { own -> own.parentId?.let(allCategories::getValue) ?: own }.name,
+                subcategory = allCategories.getValue(it.categoryId).takeIf { own -> own.parentId != null }?.name,
                 note = it.note,
             )
         } + database.transferDao().getAll().map {
@@ -232,7 +239,12 @@ class CsvRepository(
 
         val categories = LinkedHashMap<Pair<TransactionType, String>, Long?>()
         val categoryNames = mutableMapOf<Long, String>()
+        // Where each name stands, to know whether a new subcategory can go under it.
+        val mains = mutableSetOf<Pair<TransactionType, String>>()
         for (category in database.categoryDao().getAll()) {
+            if (category.parentId == null && !category.isArchived) {
+                mains.add(category.type to nameKey(category.name))
+            }
             categories[category.type to nameKey(category.name)] = category.id
             categoryNames[category.id] = category.name
         }
@@ -268,10 +280,20 @@ class CsvRepository(
                 transfers++
             } else {
                 val type = row.transactionType()
-                val categoryKey = type to nameKey(row.category!!)
-                // The first spelling in the file names the category.
+                val categoryKey = type to nameKey(row.leafCategory!!)
+                // The first spelling in the file names the category. One already there stays where
+                // it is.
                 if (categoryKey !in categories && categoryKey !in newCategories) {
-                    newCategories[categoryKey] = NewCategory(row.category, type)
+                    val parent = row.category!!.takeIf { row.subcategory != null }?.let { name ->
+                        val parentKey = type to nameKey(name)
+                        if (parentKey !in categories && parentKey !in newCategories) {
+                            newCategories[parentKey] = NewCategory(name, type)
+                            mains.add(parentKey)
+                        }
+                        name.takeIf { parentKey in mains }
+                    }
+                    newCategories[categoryKey] = NewCategory(row.leafCategory!!, type, parent)
+                    if (parent == null) mains.add(categoryKey)
                 }
                 if (type == TransactionType.INCOME) income++ else expenses++
             }
@@ -335,7 +357,7 @@ class CsvRepository(
         row.amountPaisa,
         nameKey(row.account),
         row.toAccount?.let(::nameKey),
-        row.category?.let(::nameKey),
+        row.leafCategory?.let(::nameKey),
         row.note,
     )
 
@@ -372,24 +394,25 @@ class CsvRepository(
         }
 
         val categoryIds = HashMap(plan.categories)
-        for (row in plan.entries.filter { it.type != CsvRowType.TRANSFER }) {
-            val type = row.transactionType()
-            val key = type to nameKey(row.category!!)
-            if (categoryIds[key] == null) {
-                categoryIds[key] = categoryDao.insert(
-                    CategoryEntity(
-                        name = row.category,
-                        type = type,
-                        icon = CategoryIcon.OTHER.key,
-                        color = CategoryColor.SLATE.argb,
-                        sortOrder = categoryDao.nextSortOrder(type),
-                        isDefault = false,
-                        isArchived = false,
-                        createdAt = now,
-                        updatedAt = now,
-                    ),
-                )
-            }
+        // Parents come before their subcategories in this list.
+        for (category in plan.summary.newCategories) {
+            val type = category.type
+            val parent = category.parent
+                ?.let { categoryDao.findById(categoryIds.getValue(type to nameKey(it))!!) }
+            categoryIds[type to nameKey(category.name)] = categoryDao.insert(
+                CategoryEntity(
+                    name = category.name,
+                    type = type,
+                    icon = CategoryIcon.OTHER.key,
+                    color = parent?.color ?: CategoryColor.SLATE.argb,
+                    sortOrder = categoryDao.nextSortOrder(type),
+                    isDefault = false,
+                    isArchived = false,
+                    createdAt = now,
+                    updatedAt = now,
+                    parentId = parent?.id,
+                ),
+            )
         }
 
         plan.entries.forEachIndexed { index, row ->
@@ -417,7 +440,7 @@ class CsvRepository(
                     TransactionEntity(
                         amountPaisa = row.amountPaisa,
                         type = type,
-                        categoryId = categoryIds.getValue(type to nameKey(row.category!!))!!,
+                        categoryId = categoryIds.getValue(type to nameKey(row.leafCategory!!))!!,
                         accountId = accountId,
                         dateEpochDay = day,
                         minuteOfDay = minute,

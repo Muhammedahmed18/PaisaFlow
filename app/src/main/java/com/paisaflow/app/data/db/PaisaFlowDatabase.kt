@@ -21,7 +21,7 @@ import kotlinx.coroutines.Dispatchers
         AccountEntity::class,
         TransferEntity::class,
     ],
-    version = 3,
+    version = 5,
     exportSchema = true,
 )
 abstract class PaisaFlowDatabase : RoomDatabase() {
@@ -43,7 +43,7 @@ abstract class PaisaFlowDatabase : RoomDatabase() {
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .addCallback(SeedDefaultCategories(clock))
                 .addCallback(SeedFirstAccount(clock))
-                .addMigrations(Migration1To2(clock), Migration2To3())
+                .addMigrations(Migration1To2(clock), Migration2To3(), Migration3To4(), Migration4To5())
                 .build()
     }
 }

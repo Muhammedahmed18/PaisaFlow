@@ -31,6 +31,9 @@ interface CategoryDao {
     @Query("UPDATE categories SET sortOrder = :sortOrder, updatedAt = :updatedAt WHERE id = :id")
     suspend fun setSortOrder(id: Long, sortOrder: Int, updatedAt: Long)
 
+    @Query("SELECT * FROM categories WHERE parentId = :parentId")
+    suspend fun childrenOf(parentId: Long): List<CategoryEntity>
+
     @Insert
     suspend fun insert(category: CategoryEntity): Long
 

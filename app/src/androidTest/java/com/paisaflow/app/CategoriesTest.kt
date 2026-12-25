@@ -8,11 +8,12 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
@@ -51,9 +52,10 @@ class CategoriesTest {
             .performScrollToNode(hasContentDescription(edit))
         compose.onNodeWithContentDescription(edit).assertIsDisplayed().performClick()
 
-        compose.waitUntilAtLeastOneExists(hasText(text(R.string.category_delete)))
-        compose.onNodeWithText(text(R.string.category_delete)).performScrollTo().performClick()
+        compose.waitUntilAtLeastOneExists(hasText(text(R.string.category_delete_confirm)))
         compose.onNodeWithText(text(R.string.category_delete_confirm)).performClick()
+        // The question's own button, over the form's.
+        compose.onAllNodesWithText(text(R.string.category_delete_confirm)).onLast().performClick()
         compose.waitUntilDoesNotExist(hasContentDescription(edit))
     }
 }

@@ -38,7 +38,7 @@ class TrackWalletCsvTest {
     ) = "\"$date\",\"$kind\",\"$account\",\"PKR\",\"$amount\",\"$amount\",\"$category\",\"$sub\",\"$note\"\n"
 
     @Test
-    fun entriesComeOutOldestFirstWithSubcategoryAsCategory() {
+    fun entriesComeOutOldestFirstWithTheirSubcategory() {
         val text = line("Income", "Bank", "1000", "Salary") +
             line("Expense", "Bank", "-250", "Food", "Cafe", "Tea", "2026-03-05T09:15:42.123") +
             line("Expense", "Bank", "-10", date = "2026-03-05T00:00:00")
@@ -48,7 +48,7 @@ class TrackWalletCsvTest {
                 CsvRow(CsvRowType.EXPENSE, 1_000, "Bank", day, category = "Other"),
                 CsvRow(
                     CsvRowType.EXPENSE, 25_000, "Bank", day, LocalTime.of(9, 15),
-                    category = "Cafe", note = "Tea",
+                    category = "Food", note = "Tea", subcategory = "Cafe",
                 ),
                 CsvRow(CsvRowType.INCOME, 100_000, "Bank", day, LocalTime.of(14, 30), category = "Salary"),
             ),
