@@ -8,12 +8,19 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
@@ -25,6 +32,7 @@ import com.paisaflow.app.ui.onboarding.OnboardingScreen
 import com.paisaflow.app.ui.onboarding.OnboardingState
 import com.paisaflow.app.ui.onboarding.OnboardingViewModel
 import com.paisaflow.app.ui.theme.PaisaFlowTheme
+import com.paisaflow.app.ui.theme.ThemeTransition
 
 // The scrims enableEdgeToEdge uses by default behind a three-button navigation bar.
 private val LIGHT_SCRIM = Color.argb(0xe6, 0xff, 0xff, 0xff)
@@ -50,34 +58,41 @@ class MainActivity : ComponentActivity() {
                 ThemePreference.LIGHT -> false
                 ThemePreference.DARK -> true
             }
-            // Status and navigation bar icons follow the app's theme, not only the phone's.
-            DisposableEffect(darkTheme) {
-                enableEdgeToEdge(
-                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme },
-                    navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { darkTheme },
-                )
-                onDispose {}
-            }
             LaunchedEffect(theme) { rememberForLaunch(theme) }
 
-            PaisaFlowTheme(
-                darkTheme = darkTheme,
-                wallpaperColors = settings.wallpaperColors,
-                pureBlack = settings.pureBlack,
-            ) {
-                CompositionLocalProvider(LocalCurrency provides settings.currency) {
-                    val onboarding = viewModel {
-                        OnboardingViewModel(
-                            container.preferences,
-                            container.accounts,
-                            createSavedStateHandle(),
-                        )
-                    }
-                    SideEffect { ready = onboarding.state != OnboardingState.Checking }
-                    when (val state = onboarding.state) {
-                        OnboardingState.Checking -> Unit
-                        is OnboardingState.Welcome -> OnboardingScreen(onboarding, state.accountName)
-                        OnboardingState.Done -> PaisaFlowApp()
+            ThemeTransition(darkTheme) { dark ->
+                // Status and navigation bar icons follow the app's theme, not only the phone's.
+                DisposableEffect(dark) {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                        navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { dark },
+                    )
+                    onDispose {}
+                }
+                PaisaFlowTheme(
+                    darkTheme = dark,
+                    wallpaperColors = settings.wallpaperColors,
+                    pureBlack = settings.pureBlack,
+                ) {
+                    val background = MaterialTheme.colorScheme.background
+                    // The activity isn't restarted for a light or dark change, so the window is repainted here.
+                    SideEffect { window.setBackgroundDrawable(background.toArgb().toDrawable()) }
+                    Box(Modifier.fillMaxSize().background(background)) {
+                        CompositionLocalProvider(LocalCurrency provides settings.currency) {
+                            val onboarding = viewModel {
+                                OnboardingViewModel(
+                                    container.preferences,
+                                    container.accounts,
+                                    createSavedStateHandle(),
+                                )
+                            }
+                            SideEffect { ready = onboarding.state != OnboardingState.Checking }
+                            when (val state = onboarding.state) {
+                                OnboardingState.Checking -> Unit
+                                is OnboardingState.Welcome -> OnboardingScreen(onboarding, state.accountName)
+                                OnboardingState.Done -> PaisaFlowApp()
+                            }
+                        }
                     }
                 }
             }
