@@ -19,6 +19,7 @@ Track what you earn and spend, see where it goes, and keep every record on your 
 </p>
 
 <p align="center">
+  <a href="https://muhammedahmed18.github.io/PaisaFlow/">Website</a> ·
   <a href="https://github.com/Muhammedahmed18/PaisaFlow/releases/latest">Download latest APK</a> ·
   <a href="#features">Explore features</a> ·
   <a href="#screenshots">View screenshots</a> ·
@@ -29,7 +30,7 @@ Track what you earn and spend, see where it goes, and keep every record on your 
 
 | Home | History | Insights |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/home-light.png" width="250" alt="Home screen with the current balance, accounts, this month's income and expenses, and recent entries"> | <img src="docs/screenshots/history.png" width="250" alt="History screen with search, filters and entries grouped by day"> | <img src="docs/screenshots/insights.png" width="250" alt="Insights screen comparing income with expenses and showing spending by category"> |
+| <img src="docs/screenshots/home-light.png" width="250" alt="Home screen with available money, savings, this month's income and expenses, and recent entries"> | <img src="docs/screenshots/history.png" width="250" alt="History screen with search, filters and entries grouped by day"> | <img src="docs/screenshots/insights.png" width="250" alt="Insights screen comparing income with expenses and showing spending by category"> |
 
 | Add a transaction | Categories | Dark theme |
 | :---: | :---: | :---: |
