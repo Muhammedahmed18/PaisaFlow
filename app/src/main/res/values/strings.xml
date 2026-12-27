@@ -106,8 +106,6 @@
     <string name="history_last_month">Last month</string>
     <string name="history_custom_dates">Custom dates</string>
     <string name="history_date_range">%1$s to %2$s</string>
-    <string name="history_from">From: %1$s</string>
-    <string name="history_to">To: %1$s</string>
     <string name="history_search">Search notes and categories</string>
     <string name="history_search_clear">Clear search</string>
     <string name="history_clear">Clear search and filters</string>

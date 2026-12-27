@@ -35,10 +35,12 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -87,6 +89,7 @@ import com.paisaflow.app.ui.components.ChipRow
 import com.paisaflow.app.ui.components.FormSheet
 import com.paisaflow.app.ui.components.LocalCurrency
 import com.paisaflow.app.ui.components.ToggleRow
+import com.paisaflow.app.ui.components.rowColors
 import java.time.LocalTime
 
 @Composable
@@ -560,21 +563,14 @@ private fun AccountChips(accounts: List<Account>, selectedId: Long?, onSelect: (
 
 @Composable
 private fun PickerCard(label: String, value: String, onClick: () -> Unit, modifier: Modifier) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(16.dp),
+    SegmentedListItem(
+        onClick = onClick,
+        shapes = ListItemDefaults.segmentedShapes(0, 1),
+        colors = rowColors(),
         modifier = modifier,
+        overlineContent = { Text(label) },
     ) {
-        Box(modifier = Modifier.clickable(role = Role.Button, onClick = onClick).padding(12.dp)) {
-            Column {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(value, style = MaterialTheme.typography.bodyLarge)
-            }
-        }
+        Text(value)
     }
 }
 

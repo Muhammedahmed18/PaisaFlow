@@ -4,16 +4,12 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.runtime.LaunchedEffect
-import com.paisaflow.app.ui.components.ToggleRow
-import com.paisaflow.app.ui.data.ExportViewModel
-import java.time.LocalDate
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,20 +18,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -56,8 +55,15 @@ import com.paisaflow.app.R
 import com.paisaflow.app.domain.model.Currency
 import com.paisaflow.app.domain.model.ThemePreference
 import com.paisaflow.app.ui.components.LocalCurrency
+import com.paisaflow.app.ui.components.MainTopBar
+import com.paisaflow.app.ui.components.SwitchListItem
+import com.paisaflow.app.ui.components.ToggleRow
 import com.paisaflow.app.ui.components.labelRes
+import com.paisaflow.app.ui.components.rowColors
+import com.paisaflow.app.ui.data.ExportViewModel
+import java.time.LocalDate
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -69,23 +75,28 @@ fun SettingsScreen(
     onMessage: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(modifier = modifier.fillMaxSize()) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = { MainTopBar(stringResource(R.string.destination_settings), scrollBehavior) },
+    ) { padding ->
         Column(
-            modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+            modifier = Modifier
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = stringResource(R.string.destination_settings),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.semantics { heading() },
-            )
             SectionTitle(R.string.settings_money)
-            SettingsEntry(R.string.accounts_title, stringResource(R.string.accounts_summary), onOpenAccounts)
-            SettingsEntry(R.string.categories_title, stringResource(R.string.categories_summary), onOpenCategories)
-            CurrencySetting(viewModel)
+            SettingsGroup {
+                SettingsEntry(R.string.accounts_title, stringResource(R.string.accounts_summary), 0, 3, onOpenAccounts)
+                SettingsEntry(R.string.categories_title, stringResource(R.string.categories_summary), 1, 3, onOpenCategories)
+                CurrencySetting(viewModel, index = 2, count = 3)
+            }
 
             SectionTitle(R.string.settings_csv)
-            CsvSettings(exportViewModel, onImport, onMessage)
+            SettingsGroup { CsvSettings(exportViewModel, onImport, onMessage) }
 
             SectionTitle(R.string.settings_appearance)
             AppearanceSetting(viewModel)
@@ -113,10 +124,10 @@ private fun CsvSettings(viewModel: ExportViewModel, onImport: (String) -> Unit, 
             viewModel.messageShown()
         }
     }
-    SettingsEntry(R.string.csv_export_title, stringResource(R.string.csv_export_summary)) {
+    SettingsEntry(R.string.csv_export_title, stringResource(R.string.csv_export_summary), 0, 2) {
         create.launch("paisaflow-${LocalDate.now()}.csv")
     }
-    SettingsEntry(R.string.csv_import_title, stringResource(R.string.csv_import_summary)) {
+    SettingsEntry(R.string.csv_import_title, stringResource(R.string.csv_import_summary), 1, 2) {
         open.launch(arrayOf("*/*"))
     }
 }
@@ -131,28 +142,19 @@ private fun SectionTitle(@StringRes title: Int) {
     )
 }
 
+/** Rows that belong together, drawn as one segmented list. */
 @Composable
-private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = content,
-        )
-    }
+private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap), content = content)
 }
 
 /** One currency for the whole app, picked from a list. */
 @Composable
-private fun CurrencySetting(viewModel: SettingsViewModel) {
+private fun CurrencySetting(viewModel: SettingsViewModel, index: Int, count: Int) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     var choosing by rememberSaveable { mutableStateOf(false) }
     val chosen = settings?.currency ?: LocalCurrency.current
-    SettingsEntry(R.string.currency_title, stringResource(chosen.labelRes)) { choosing = true }
+    SettingsEntry(R.string.currency_title, stringResource(chosen.labelRes), index, count) { choosing = true }
 
     if (choosing) {
         AlertDialog(
@@ -186,94 +188,79 @@ private fun CurrencySetting(viewModel: SettingsViewModel) {
     }
 }
 
-/** A label and its switch. The whole row can be tapped. */
-@Composable
-private fun SwitchRow(
-    @StringRes title: Int,
-    @StringRes help: Int,
-    checked: Boolean,
-    onChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                stringResource(help),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(checked = checked, onCheckedChange = null)
-    }
-}
-
 /** System, light or dark. A tick as well as the colour marks the selected one. */
 @Composable
 private fun AppearanceSetting(viewModel: SettingsViewModel) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    SettingsCard {
-        Text(stringResource(R.string.theme_title), style = MaterialTheme.typography.titleMedium)
-        ToggleRow { button ->
-            ThemePreference.entries.forEachIndexed { index, option ->
-                val selected = option == settings?.theme
-                ToggleButton(
-                    checked = selected,
-                    onCheckedChange = { viewModel.changeTheme(option) },
-                    shapes = when (index) {
-                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        ThemePreference.entries.lastIndex ->
-                            ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    modifier = button
-                        .heightIn(min = 48.dp)
-                        .semantics { role = Role.RadioButton },
+    // Wallpaper colours are hidden on phones that cannot do them.
+    val wallpaper = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val count = if (wallpaper) 3 else 2
+    SettingsGroup {
+        SegmentedListItem(
+            shapes = ListItemDefaults.segmentedShapes(0, count),
+            colors = rowColors(),
+            supportingContent = {
+                Column(
+                    modifier = Modifier.padding(top = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (selected) {
-                        Icon(
-                            painterResource(R.drawable.ic_check),
-                            contentDescription = null,
-                            modifier = Modifier.padding(end = 4.dp).size(18.dp),
-                        )
+                    ToggleRow { button ->
+                        ThemePreference.entries.forEachIndexed { index, option ->
+                            val selected = option == settings?.theme
+                            ToggleButton(
+                                checked = selected,
+                                onCheckedChange = { viewModel.changeTheme(option) },
+                                shapes = when (index) {
+                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    ThemePreference.entries.lastIndex ->
+                                        ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                modifier = button
+                                    .heightIn(min = 48.dp)
+                                    .semantics { role = Role.RadioButton },
+                            ) {
+                                if (selected) {
+                                    Icon(
+                                        painterResource(R.drawable.ic_check),
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(end = 4.dp).size(18.dp),
+                                    )
+                                }
+                                Text(
+                                    stringResource(
+                                        when (option) {
+                                            ThemePreference.SYSTEM -> R.string.theme_system
+                                            ThemePreference.LIGHT -> R.string.theme_light
+                                            ThemePreference.DARK -> R.string.theme_dark
+                                        },
+                                    ),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                     }
-                    Text(
-                        stringResource(
-                            when (option) {
-                                ThemePreference.SYSTEM -> R.string.theme_system
-                                ThemePreference.LIGHT -> R.string.theme_light
-                                ThemePreference.DARK -> R.string.theme_dark
-                            },
-                        ),
-                        maxLines = 1,
-                    )
+                    Text(stringResource(R.string.theme_help))
                 }
-            }
+            },
+        ) {
+            Text(stringResource(R.string.theme_title), style = MaterialTheme.typography.titleMedium)
         }
-        Text(
-            stringResource(R.string.theme_help),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        SwitchRow(
-            R.string.pure_black_title,
-            R.string.pure_black_help,
+        SwitchListItem(
+            title = stringResource(R.string.pure_black_title),
+            help = stringResource(R.string.pure_black_help),
             checked = settings?.pureBlack == true,
             onChange = viewModel::changePureBlack,
+            shapes = ListItemDefaults.segmentedShapes(1, count),
         )
-        // Hidden on phones that cannot do it.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            SwitchRow(
-                R.string.wallpaper_title,
-                R.string.wallpaper_help,
+        if (wallpaper) {
+            SwitchListItem(
+                title = stringResource(R.string.wallpaper_title),
+                help = stringResource(R.string.wallpaper_help),
                 checked = settings?.wallpaperColors == true,
                 onChange = viewModel::changeWallpaperColors,
+                shapes = ListItemDefaults.segmentedShapes(2, count),
             )
         }
         if (viewModel.saveFailed) {
@@ -292,44 +279,35 @@ private fun AboutApp() {
     val version = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     }
-    SettingsCard {
-        AboutItem(R.string.about_data, stringResource(R.string.about_data_value))
-        AboutItem(R.string.about_version, version)
+    SettingsGroup {
+        AboutItem(R.string.about_data, stringResource(R.string.about_data_value), 0)
+        AboutItem(R.string.about_version, version, 1)
     }
 }
 
 /** Read as one item by a screen reader. */
 @Composable
-private fun AboutItem(@StringRes title: Int, value: String) {
-    Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+private fun AboutItem(@StringRes title: Int, value: String, index: Int) {
+    SegmentedListItem(
+        shapes = ListItemDefaults.segmentedShapes(index, 2),
+        colors = rowColors(),
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+        supportingContent = { Text(value) },
+    ) {
         Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-        Text(
-            value,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
 @Composable
-private fun SettingsEntry(@StringRes title: Int, summary: String, onClick: () -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth(),
+private fun SettingsEntry(@StringRes title: Int, summary: String, index: Int, count: Int, onClick: () -> Unit) {
+    SegmentedListItem(
+        onClick = onClick,
+        shapes = ListItemDefaults.segmentedShapes(index, count),
+        colors = rowColors(),
+        modifier = Modifier.heightIn(min = 72.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        supportingContent = { Text(summary) },
     ) {
-        Column(
-            modifier = Modifier
-                .clickable(role = Role.Button, onClick = onClick)
-                .heightIn(min = 72.dp)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-            Text(
-                summary,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
     }
 }

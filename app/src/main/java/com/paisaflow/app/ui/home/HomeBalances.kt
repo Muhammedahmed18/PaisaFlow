@@ -3,7 +3,6 @@ package com.paisaflow.app.ui.home
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -14,8 +13,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -45,9 +46,9 @@ import com.paisaflow.app.ui.accounts.AccountBalance
 import com.paisaflow.app.ui.accounts.AccountTile
 import com.paisaflow.app.ui.accounts.BalanceText
 import com.paisaflow.app.ui.accounts.accountName
-import com.paisaflow.app.ui.categories.groupShape
 import com.paisaflow.app.ui.components.LocalCurrency
 import com.paisaflow.app.ui.components.isLargeText
+import com.paisaflow.app.ui.components.rowColors
 import kotlinx.coroutines.launch
 
 /** How many account icons a card shows before it counts the rest. */
@@ -197,7 +198,7 @@ private fun AccountsSheet(
                 }
             }
             accounts.forEachIndexed { index, item ->
-                SheetRow(item, groupShape(index, accounts.size)) {
+                SheetRow(item, ListItemDefaults.segmentedShapes(index, accounts.size)) {
                     // Slides the sheet away before the screen changes under it.
                     scope.launch { sheetState.hide() }.invokeOnCompletion {
                         onDismiss()
@@ -210,30 +211,23 @@ private fun AccountsSheet(
 }
 
 @Composable
-private fun SheetRow(item: AccountBalance, shape: Shape, onClick: () -> Unit) {
+private fun SheetRow(item: AccountBalance, shapes: ListItemShapes, onClick: () -> Unit) {
     val large = isLargeText()
     val balance = @Composable {
         BalanceText(item.balancePaisa, MaterialTheme.typography.titleMedium)
     }
-    Surface(
+    SegmentedListItem(
         onClick = onClick,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = shape,
-        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+        shapes = shapes,
+        modifier = Modifier.padding(bottom = ListItemDefaults.SegmentedGap).heightIn(min = 64.dp),
+        colors = rowColors(),
+        verticalAlignment = Alignment.CenterVertically,
+        leadingContent = { AccountTile(item.account) },
+        trailingContent = if (large) null else balance,
+        // With large text the balance goes under the name, which it would otherwise crush.
+        supportingContent = if (large) balance else null,
     ) {
-        Row(
-            modifier = Modifier.heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AccountTile(item.account)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(accountName(item.account), style = MaterialTheme.typography.titleMedium)
-                // With large text the balance goes under the name, which it would otherwise crush.
-                if (large) balance()
-            }
-            if (!large) balance()
-        }
+        Text(accountName(item.account), style = MaterialTheme.typography.titleMedium)
     }
 }
 

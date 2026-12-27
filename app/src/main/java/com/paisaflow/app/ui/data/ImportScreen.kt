@@ -1,6 +1,5 @@
 package com.paisaflow.app.ui.data
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,8 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -36,7 +36,7 @@ import com.paisaflow.app.domain.csv.CsvFileError
 import com.paisaflow.app.domain.csv.CsvRowError
 import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.money.formatBalance
-import com.paisaflow.app.ui.categories.ScreenHeader
+import com.paisaflow.app.ui.components.BackTopBar
 import com.paisaflow.app.ui.components.LocalCurrency
 
 /** How many names or bad rows are listed before the rest are only counted. */
@@ -54,22 +54,24 @@ fun ImportScreen(
     LaunchedEffect(state) { if (state == ImportState.Done) onImported() }
 
     Surface(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            ScreenHeader(stringResource(R.string.csv_import_title), onBack)
-            when (state) {
-                ImportState.Reading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-                is ImportState.Failed -> Message(fileError(state.error))
-                ImportState.Broken -> Message(stringResource(R.string.csv_import_failed))
-                is ImportState.Columns -> Columns(state, viewModel)
-                is ImportState.Preview ->
-                    if (state.summary.badRows.isEmpty() || state.skipBadRows) {
-                        Preview(state, viewModel)
-                    } else {
-                        BadRows(state, viewModel)
+        Column {
+            BackTopBar(stringResource(R.string.csv_import_title), onBack)
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                when (state) {
+                    ImportState.Reading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+                        CircularProgressIndicator()
                     }
-                ImportState.Done -> Unit
+                    is ImportState.Failed -> Message(fileError(state.error))
+                    ImportState.Broken -> Message(stringResource(R.string.csv_import_failed))
+                    is ImportState.Columns -> Columns(state, viewModel)
+                    is ImportState.Preview ->
+                        if (state.summary.badRows.isEmpty() || state.skipBadRows) {
+                            Preview(state, viewModel)
+                        } else {
+                            BadRows(state, viewModel)
+                        }
+                    ImportState.Done -> Unit
+    }
             }
         }
     }

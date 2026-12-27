@@ -16,24 +16,25 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -51,8 +52,8 @@ import com.paisaflow.app.domain.model.LedgerEntry
 import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.model.listKey
 import com.paisaflow.app.domain.money.formatMoney
-import com.paisaflow.app.ui.categories.groupShape
 import com.paisaflow.app.ui.components.LocalCurrency
+import com.paisaflow.app.ui.components.MainTopBar
 import com.paisaflow.app.ui.components.isLargeText
 import com.paisaflow.app.ui.transactions.LedgerRow
 import com.paisaflow.app.ui.transactions.amountColor
@@ -60,6 +61,7 @@ import com.paisaflow.app.ui.transactions.formatDayHeading
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
@@ -77,10 +79,19 @@ fun HomeScreen(
     }
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
 
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
     // Its own Scaffold, so that the Add button moves up while a confirmation shows under it.
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            MainTopBar(
+                stringResource(R.string.app_name),
+                scrollBehavior,
+                subtitle = DateTimeFormatter.ofPattern("MMMM yyyy").format(state.today),
+            )
+        },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -98,9 +109,8 @@ fun HomeScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             // Room at the end so that the Add button never hides the last row.
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
         ) {
-            item(key = "header") { Header(state.today) }
             if (state.loadFailed) {
                 item { Text(stringResource(R.string.transaction_load_error)) }
             } else if (!state.isLoading) {
@@ -126,7 +136,7 @@ fun HomeScreen(
                                 entry,
                                 state.categories,
                                 state.accounts,
-                                groupShape(index, onDay.size),
+                                ListItemDefaults.segmentedShapes(index, onDay.size),
                                 is24Hour = is24Hour,
                                 onClick = { onOpen(entry) },
                                 onLongClick = { onEdit(entry) },
@@ -136,22 +146,6 @@ fun HomeScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun Header(today: LocalDate) {
-    Column(modifier = Modifier.padding(bottom = 12.dp)) {
-        Text(
-            stringResource(R.string.app_name),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            DateTimeFormatter.ofPattern("MMMM yyyy").format(today),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 

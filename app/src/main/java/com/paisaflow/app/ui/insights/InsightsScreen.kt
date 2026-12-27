@@ -1,7 +1,6 @@
 package com.paisaflow.app.ui.insights
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,24 +8,26 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -57,6 +59,7 @@ import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.money.formatMoney
 import com.paisaflow.app.domain.period.DateRange
 import com.paisaflow.app.ui.components.LocalCurrency
+import com.paisaflow.app.ui.components.MainTopBar
 import com.paisaflow.app.ui.components.ToggleRow
 import com.paisaflow.app.ui.transactions.DateRangeDialog
 import com.paisaflow.app.ui.transactions.amountColor
@@ -64,6 +67,7 @@ import com.paisaflow.app.ui.transactions.formatDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InsightsScreen(
     viewModel: InsightsViewModel,
@@ -77,49 +81,49 @@ fun InsightsScreen(
     }
     var pickingDates by rememberSaveable { mutableStateOf(false) }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(key = "header") {
-            Column {
-                Text(
-                    stringResource(R.string.destination_insights),
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    rangeText(state.range),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        item(key = "periods") {
-            PeriodToggle(
-                chosen = state.period,
-                onThisMonth = viewModel::chooseThisMonth,
-                onLastMonth = viewModel::chooseLastMonth,
-                onCustom = { pickingDates = true },
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    Scaffold(
+        modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            MainTopBar(
+                stringResource(R.string.destination_insights),
+                scrollBehavior,
+                subtitle = rangeText(state.range),
             )
-        }
-        if (state.loadFailed) {
-            item { Text(stringResource(R.string.transaction_load_error)) }
-        } else if (!state.isLoading) {
-            if (state.totals.incomePaisa == 0L && state.totals.expensePaisa == 0L) {
-                item(key = "empty") { EmptyState(state.isLedgerEmpty, onAdd) }
-            } else {
-                item(key = "summary") { SummaryCard(state) }
-                item(key = "categories") { CategoryCard(state) }
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "periods") {
+                PeriodToggle(
+                    chosen = state.period,
+                    onThisMonth = viewModel::chooseThisMonth,
+                    onLastMonth = viewModel::chooseLastMonth,
+                    onCustom = { pickingDates = true },
+                )
             }
-            if (state.someLeftOut) {
-                item(key = "left-out") {
-                    Text(
-                        stringResource(R.string.insights_left_out),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            if (state.loadFailed) {
+                item { Text(stringResource(R.string.transaction_load_error)) }
+            } else if (!state.isLoading) {
+                if (state.totals.incomePaisa == 0L && state.totals.expensePaisa == 0L) {
+                    item(key = "empty") { EmptyState(state.isLedgerEmpty, onAdd) }
+                } else {
+                    item(key = "summary") { SummaryCard(state) }
+                    item(key = "categories") { CategoryCard(state) }
+                }
+                if (state.someLeftOut) {
+                    item(key = "left-out") {
+                        Text(
+                            stringResource(R.string.insights_left_out),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
@@ -365,24 +369,16 @@ private fun AmountBar(
             Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 8.dp))
             Text(formatMoney(paisa, currency), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(height)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
-        ) {
-            if (paisa > 0) {
-                Box(
-                    modifier = Modifier
-                        // A very small share still shows as a dot.
-                        .widthIn(min = height)
-                        // A float only for drawing; the figures themselves are whole paisa.
-                        .fillMaxWidth(paisa.toFloat() / of)
-                        .fillMaxHeight()
-                        .background(color, CircleShape),
-                )
-            }
-        }
+        LinearProgressIndicator(
+            // A float only for drawing; the figures themselves are whole paisa.
+            progress = { if (paisa > 0) paisa.toFloat() / of else 0f },
+            color = color,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            // A share of spending is not a task with an end to reach.
+            drawStopIndicator = {},
+            // The text above already gives the figure.
+            modifier = Modifier.fillMaxWidth().height(height).clearAndSetSemantics {},
+        )
     }
 }
 

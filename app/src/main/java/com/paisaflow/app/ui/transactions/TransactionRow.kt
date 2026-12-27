@@ -1,24 +1,22 @@
 package com.paisaflow.app.ui.transactions
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,6 +35,7 @@ import com.paisaflow.app.ui.accounts.accountName
 import com.paisaflow.app.ui.categories.CategoryTile
 import com.paisaflow.app.ui.components.LocalCurrency
 import com.paisaflow.app.ui.components.isLargeText
+import com.paisaflow.app.ui.components.rowColors
 
 /** "Bank to Cash". */
 @Composable
@@ -74,7 +73,7 @@ internal fun LedgerRow(
     entry: LedgerEntry,
     categories: Map<Long, Category>,
     accounts: Map<Long, Account>,
-    shape: Shape,
+    shapes: ListItemShapes,
     is24Hour: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -120,37 +119,36 @@ internal fun LedgerRow(
             )
         }
     }
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = shape,
-        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClickLabel = stringResource(R.string.transaction_edit),
-                    onLongClick = onLongClick,
-                )
-                .heightIn(min = 64.dp)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    SegmentedListItem(
+        onClick = onClick,
+        onLongClick = onLongClick,
+        onLongClickLabel = stringResource(R.string.transaction_edit),
+        shapes = shapes,
+        colors = rowColors(),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(bottom = ListItemDefaults.SegmentedGap).heightIn(min = 64.dp),
+        leadingContent = {
             if (entry is Transfer) TransferTile() else category?.let { CategoryTile(it.icon, it.color) }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    note ?: name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = if (note != null) 1 else Int.MAX_VALUE,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (details.isNotEmpty() || time != null) Details(details, time)
-                // With large text the amount goes under the title, which it would otherwise crush.
-                if (large) amount()
+        },
+        // With large text the amount goes under the title, which it would otherwise crush.
+        trailingContent = if (large) null else amount,
+        supportingContent = if (details.isEmpty() && time == null && !large) {
+            null
+        } else {
+            {
+                Column {
+                    if (details.isNotEmpty() || time != null) Details(details, time)
+                    if (large) amount()
+                }
             }
-            if (!large) amount()
-        }
+        },
+    ) {
+        Text(
+            note ?: name,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = if (note != null) 1 else Int.MAX_VALUE,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

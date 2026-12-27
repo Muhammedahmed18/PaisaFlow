@@ -1,7 +1,5 @@
 package com.paisaflow.app.ui.accounts
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -22,19 +23,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.paisaflow.app.R
 import com.paisaflow.app.domain.money.formatBalance
-import com.paisaflow.app.ui.categories.ScreenHeader
-import com.paisaflow.app.ui.categories.groupShape
+import com.paisaflow.app.ui.components.BackTopBar
 import com.paisaflow.app.ui.components.LocalCurrency
 import com.paisaflow.app.ui.components.isLargeText
+import com.paisaflow.app.ui.components.rowColors
 
 @Composable
 fun AccountsScreen(
@@ -48,9 +49,9 @@ fun AccountsScreen(
     val currency = LocalCurrency.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     Surface(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            ScreenHeader(stringResource(R.string.accounts_title), onBack, Modifier.padding(top = 8.dp))
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        Column {
+            BackTopBar(stringResource(R.string.accounts_title), onBack)
+            Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                     if (state.loadFailed) {
                         item { Note(stringResource(R.string.accounts_load_error)) }
@@ -68,7 +69,7 @@ fun AccountsScreen(
                         itemsIndexed(state.active, key = { _, it -> it.account.id }) { index, item ->
                             AccountRow(
                                 item,
-                                groupShape(index, state.active.size),
+                                ListItemDefaults.segmentedShapes(index, state.active.size),
                                 onClick = { onEdit(item.account.id) },
                             )
                         }
@@ -83,7 +84,7 @@ fun AccountsScreen(
                                 )
                             }
                             itemsIndexed(state.archived, key = { _, it -> it.account.id }) { index, item ->
-                                AccountRow(item, groupShape(index, state.archived.size)) {
+                                AccountRow(item, ListItemDefaults.segmentedShapes(index, state.archived.size)) {
                                     val label =
                                         stringResource(R.string.category_restore_named, item.account.name)
                                     TextButton(
@@ -101,7 +102,10 @@ fun AccountsScreen(
             }
             Button(
                 onClick = onNew,
-                modifier = Modifier.padding(bottom = 16.dp).fillMaxWidth().heightIn(min = 56.dp),
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp),
             ) {
                 Text(stringResource(R.string.account_new), style = MaterialTheme.typography.titleMedium)
             }
@@ -112,7 +116,7 @@ fun AccountsScreen(
 @Composable
 private fun AccountRow(
     item: AccountBalance,
-    shape: Shape,
+    shapes: ListItemShapes,
     onClick: (() -> Unit)? = null,
     action: @Composable () -> Unit = {},
 ) {
@@ -120,44 +124,50 @@ private fun AccountRow(
     val balance = @Composable {
         BalanceText(item.balancePaisa, MaterialTheme.typography.titleMedium)
     }
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = shape,
-        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .then(
-                    if (onClick == null) {
-                        Modifier
-                    } else {
-                        Modifier.clickable(
-                            onClickLabel = stringResource(R.string.category_edit, item.account.name),
-                            onClick = onClick,
-                        )
-                    },
-                )
-                .heightIn(min = 64.dp)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AccountTile(item.account)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(item.account.name, style = MaterialTheme.typography.titleMedium)
-                if (item.account.excludeFromTotals) {
-                    Text(
-                        stringResource(R.string.account_excluded),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                // With large text the balance goes under the name, which it would otherwise crush.
-                if (large) balance()
-            }
+    val modifier = Modifier.padding(bottom = ListItemDefaults.SegmentedGap).heightIn(min = 64.dp)
+    val tile = @Composable { AccountTile(item.account) }
+    // With large text the balance goes under the name, which it would otherwise crush.
+    val trailing = @Composable {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             if (!large) balance()
             action()
         }
+    }
+    val supporting: (@Composable () -> Unit)? = if (item.account.excludeFromTotals || large) {
+        {
+            Column {
+                if (item.account.excludeFromTotals) Text(stringResource(R.string.account_excluded))
+                if (large) balance()
+            }
+        }
+    } else {
+        null
+    }
+    val name = @Composable { Text(item.account.name, style = MaterialTheme.typography.titleMedium) }
+    if (onClick == null) {
+        SegmentedListItem(
+            shapes = shapes,
+            modifier = modifier,
+            colors = rowColors(),
+            verticalAlignment = Alignment.CenterVertically,
+            leadingContent = tile,
+            trailingContent = trailing,
+            supportingContent = supporting,
+            content = name,
+        )
+    } else {
+        val edit = stringResource(R.string.category_edit, item.account.name)
+        SegmentedListItem(
+            onClick = onClick,
+            shapes = shapes,
+            modifier = modifier.semantics { onClick(label = edit, action = null) },
+            colors = rowColors(),
+            verticalAlignment = Alignment.CenterVertically,
+            leadingContent = tile,
+            trailingContent = trailing,
+            supportingContent = supporting,
+            content = name,
+        )
     }
 }
 

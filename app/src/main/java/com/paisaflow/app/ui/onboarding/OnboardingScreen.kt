@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -44,8 +45,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -164,7 +167,7 @@ fun OnboardingScreen(
     }
 }
 
-/** A back button after the first step, and one bar for each step. */
+/** A back button after the first step, and how far through the steps this is. */
 @Composable
 private fun TopBar(step: OnboardingStep, onBack: () -> Unit) {
     Row(
@@ -184,22 +187,18 @@ private fun TopBar(step: OnboardingStep, onBack: () -> Unit) {
             step.ordinal + 1,
             OnboardingStep.entries.size,
         )
-        Row(
-            modifier = Modifier.weight(1f).semantics { contentDescription = description },
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            OnboardingStep.entries.forEach { each ->
-                val color by animateColorAsState(
-                    if (each <= step) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
-                    },
-                    label = "progress",
-                )
-                Box(Modifier.weight(1f).height(6.dp).background(color, CircleShape))
-            }
-        }
+        val progress by animateFloatAsState(
+            (step.ordinal + 1f) / OnboardingStep.entries.size,
+            animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+            label = "progress",
+        )
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = Modifier
+                .weight(1f)
+                .height(8.dp)
+                .semantics { contentDescription = description },
+        )
     }
 }
 

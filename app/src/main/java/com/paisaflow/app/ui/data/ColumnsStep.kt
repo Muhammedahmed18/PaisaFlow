@@ -1,8 +1,6 @@
 package com.paisaflow.app.ui.data
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -13,9 +11,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -124,37 +126,25 @@ private fun examples(table: CsvTable, column: Int): String = table.lines.asSeque
     .take(3)
     .joinToString("  ·  ") { if (it.length > 24) it.take(24) + "…" else it }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FieldCard(table: CsvTable, field: ImportField, column: Int?, onChoose: (Int?) -> Unit) {
     var open by rememberSaveable(field) { mutableStateOf(false) }
     val notUsed = stringResource(R.string.csv_not_used)
-    Box {
-        ImportCard(stringResource(field.label)) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clickable(role = Role.DropdownList) { open = true },
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    column?.let { columnName(table, it) + "  ▾" } ?: "$notUsed  ▾",
-                    color = if (column == null) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
-                )
-                if (column != null) {
-                    Text(
-                        stringResource(R.string.csv_examples, examples(table, column)),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+    ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
+        OutlinedTextField(
+            value = column?.let { columnName(table, it) } ?: notUsed,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(stringResource(field.label)) },
+            supportingText = column?.let {
+                { Text(stringResource(R.string.csv_examples, examples(table, it))) }
+            },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
+            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+        )
+        ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
                 text = { Text(notUsed) },
                 onClick = {

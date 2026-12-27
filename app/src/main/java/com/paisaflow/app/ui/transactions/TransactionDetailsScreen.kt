@@ -8,10 +8,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,8 +39,9 @@ import com.paisaflow.app.domain.money.formatMoney
 import com.paisaflow.app.domain.money.formatSignedMoney
 import com.paisaflow.app.ui.accounts.accountName
 import com.paisaflow.app.ui.categories.CategoryTile
-import com.paisaflow.app.ui.categories.ScreenHeader
+import com.paisaflow.app.ui.components.BackTopBar
 import com.paisaflow.app.ui.components.LocalCurrency
+import com.paisaflow.app.ui.components.rowColors
 
 @Composable
 fun TransactionDetailsScreen(
@@ -67,13 +69,12 @@ fun TransactionDetailsContent(
     val currency = LocalCurrency.current
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     Surface(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+        Column {
             val shown = state as? DetailsUiState.Shown
             val isTransfer = shown?.entry is Transfer
-            ScreenHeader(
+            BackTopBar(
                 stringResource(if (isTransfer) R.string.transfer_details else R.string.transaction_details),
                 onBack,
-                Modifier.padding(top = 8.dp),
             )
             if (state == DetailsUiState.LoadFailed) Problem(stringResource(R.string.transaction_load_error))
             if (shown == null) return@Column
@@ -82,7 +83,7 @@ fun TransactionDetailsContent(
             val category = transaction?.let { shown.categories[it.categoryId] }
             val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
             Column(
-                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -129,21 +130,17 @@ fun TransactionDetailsContent(
                     entry.time?.let { R.string.transaction_time_label to formatTime(it, is24Hour) },
                     entry.note?.let { R.string.transaction_note_label to it },
                 )
-                rows.forEachIndexed { index, (label, value) ->
-                    val top = if (index == 0) 24.dp else 4.dp
-                    val bottom = if (index == rows.lastIndex) 24.dp else 4.dp
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = RoundedCornerShape(top, top, bottom, bottom),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                            Text(
-                                stringResource(label),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(value, style = MaterialTheme.typography.bodyLarge)
+                Column(
+                    modifier = Modifier.padding(vertical = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    rows.forEachIndexed { index, (label, value) ->
+                        SegmentedListItem(
+                            shapes = ListItemDefaults.segmentedShapes(index, rows.size),
+                            colors = rowColors(),
+                            overlineContent = { Text(stringResource(label)) },
+                        ) {
+                            Text(value)
                         }
                     }
                 }
@@ -151,13 +148,19 @@ fun TransactionDetailsContent(
             if (deleteFailed) Problem(stringResource(R.string.category_error_save))
             Button(
                 onClick = onEdit,
-                modifier = Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 56.dp),
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp),
             ) {
                 Text(stringResource(R.string.transaction_edit_action), style = MaterialTheme.typography.titleMedium)
             }
             TextButton(
                 onClick = { confirmDelete = true },
-                modifier = Modifier.padding(vertical = 4.dp).fillMaxWidth().heightIn(min = 48.dp),
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
             ) {
                 Text(stringResource(R.string.transaction_delete), color = MaterialTheme.colorScheme.error)
             }

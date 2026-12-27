@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,13 +15,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -36,7 +37,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -55,7 +55,9 @@ import com.paisaflow.app.R
 import com.paisaflow.app.domain.model.Category
 import com.paisaflow.app.domain.model.CategoryIcon
 import com.paisaflow.app.domain.model.TransactionType
+import com.paisaflow.app.ui.components.BackTopBar
 import com.paisaflow.app.ui.components.ToggleRow
+import com.paisaflow.app.ui.components.rowColors
 
 @Composable
 fun CategoriesScreen(
@@ -91,12 +93,9 @@ fun CategoriesContent(
     modifier: Modifier = Modifier,
 ) {
     Surface(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            ScreenHeader(stringResource(R.string.categories_title), onBack, Modifier.padding(top = 8.dp))
-            TypeSelector(state.type, onSelectType)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            BackTopBar(stringResource(R.string.categories_title), onBack)
+            TypeSelector(state.type, onSelectType, Modifier.padding(horizontal = 16.dp))
             val listState = rememberLazyListState()
             val haptics = LocalHapticFeedback.current
             val scope = rememberCoroutineScope()
@@ -114,7 +113,7 @@ fun CategoriesContent(
                 )
             }
             AutoScroll(reorder)
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize().reorderable(reorder)) {
                     if (state.loadFailed) {
                         item { Note(stringResource(R.string.categories_load_error), isError = true) }
@@ -141,7 +140,11 @@ fun CategoriesContent(
                                 category = category,
                                 subcategories = state.subcategories[category.id].orEmpty(),
                                 onEditSubcategory = onEdit,
-                                shape = if (held) RoundedCornerShape(24.dp) else groupShape(index, reorder.items.size),
+                                shapes = if (held) {
+                                    ListItemDefaults.segmentedShapes(0, 1)
+                                } else {
+                                    ListItemDefaults.segmentedShapes(index, reorder.items.size)
+                                },
                                 lifted = reorder.isDragging(category.id),
                                 modifier = if (held) {
                                     Modifier.zIndex(1f).graphicsLayer { translationY = reorder.offsetOf(category.id) }
@@ -167,7 +170,7 @@ fun CategoriesContent(
                                 )
                             }
                             itemsIndexed(state.archived, key = { _, it -> it.id }) { index, category ->
-                                CategoryRow(category, groupShape(index, state.archived.size)) {
+                                CategoryRow(category, ListItemDefaults.segmentedShapes(index, state.archived.size)) {
                                     val label = stringResource(R.string.category_restore_named, category.name)
                                     TextButton(
                                         onClick = { onRestore(category.id) },
@@ -184,7 +187,10 @@ fun CategoriesContent(
             }
             Button(
                 onClick = { onNew(state.type) },
-                modifier = Modifier.padding(bottom = 16.dp).fillMaxWidth().heightIn(min = 56.dp),
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp),
             ) {
                 Text(stringResource(R.string.category_new), style = MaterialTheme.typography.titleMedium)
             }
@@ -194,8 +200,12 @@ fun CategoriesContent(
 
 /** Expense or income, as a connected pair of toggle buttons. */
 @Composable
-private fun TypeSelector(selected: TransactionType, onSelect: (TransactionType) -> Unit) {
-    ToggleRow { button ->
+private fun TypeSelector(
+    selected: TransactionType,
+    onSelect: (TransactionType) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ToggleRow(modifier) { button ->
         listOf(TransactionType.EXPENSE, TransactionType.INCOME).forEachIndexed { index, type ->
             ToggleButton(
                 checked = type == selected,
@@ -225,17 +235,10 @@ private fun TypeSelector(selected: TransactionType, onSelect: (TransactionType) 
     }
 }
 
-/** Rounds the outer corners of the first and last rows, so the rows read as one card. */
-internal fun groupShape(index: Int, count: Int): Shape {
-    val top = if (index == 0) 24.dp else 4.dp
-    val bottom = if (index == count - 1) 24.dp else 4.dp
-    return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
-}
-
 @Composable
 private fun CategoryRow(
     category: Category,
-    shape: Shape,
+    shapes: ListItemShapes,
     modifier: Modifier = Modifier,
     lifted: Boolean = false,
     subcategories: List<Category> = emptyList(),
@@ -252,48 +255,44 @@ private fun CategoryRow(
         },
         label = "color",
     )
-    Surface(
-        color = color,
-        shape = shape,
-        shadowElevation = elevation,
+    SegmentedListItem(
+        shapes = shapes,
+        colors = rowColors(color),
+        elevation = ListItemDefaults.elevation(elevation = elevation),
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .fillMaxWidth()
-            .padding(bottom = 2.dp)
+            .padding(bottom = ListItemDefaults.SegmentedGap)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             },
-    ) {
-        Row(
-            modifier = Modifier.heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CategoryTile(category.icon, category.color)
-            Column(modifier = Modifier.weight(1f).padding(vertical = if (subcategories.isEmpty()) 0.dp else 12.dp)) {
-                Text(text = category.name, style = MaterialTheme.typography.bodyLarge)
-                if (subcategories.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        subcategories.forEach { child ->
-                            val label = stringResource(R.string.category_edit, child.name)
-                            AssistChip(
-                                onClick = { onEditSubcategory(child) },
-                                label = { Text(child.name) },
-                                leadingIcon = {
-                                    Icon(
-                                        painterResource(CategoryIcon.fromKey(child.icon).drawableRes),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                },
-                                modifier = Modifier.semantics { contentDescription = label },
-                            )
-                        }
+        leadingContent = { CategoryTile(category.icon, category.color) },
+        trailingContent = action,
+        supportingContent = if (subcategories.isEmpty()) {
+            null
+        } else {
+            {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    subcategories.forEach { child ->
+                        val label = stringResource(R.string.category_edit, child.name)
+                        AssistChip(
+                            onClick = { onEditSubcategory(child) },
+                            label = { Text(child.name) },
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(CategoryIcon.fromKey(child.icon).drawableRes),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            modifier = Modifier.semantics { contentDescription = label },
+                        )
                     }
                 }
             }
-            action()
-        }
+        },
+    ) {
+        Text(text = category.name, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
