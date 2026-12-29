@@ -3,6 +3,7 @@ package com.paisaflow.app.ui.accounts
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -40,7 +41,7 @@ enum class AccountChange { Added, Deleted, Archived }
 private const val NAME_KEY = "name"
 private const val ICON_KEY = "icon"
 private const val COLOR_KEY = "color"
-private const val OPENING_KEY = "opening"
+private const val BALANCE_KEY = "balance"
 private const val EXCLUDE_KEY = "exclude"
 private const val ICON_CHOSEN_KEY = "iconChosen"
 
@@ -61,10 +62,10 @@ class AccountEditorViewModel(
     var excludeFromTotals by mutableStateOf(savedState[EXCLUDE_KEY] ?: false)
         private set
 
-    /** Plain digits; the field adds the commas. Empty means zero. */
-    val opening = TextFieldState(savedState[OPENING_KEY] ?: "")
+    /** What the account holds now, in plain digits; the field adds the commas. */
+    val balance = TextFieldState(savedState[BALANCE_KEY] ?: "")
 
-    var openingError by mutableStateOf<AmountError?>(null)
+    var balanceError by mutableStateOf<AmountError?>(null)
         private set
     var error by mutableStateOf<AccountError?>(null)
         private set
@@ -79,11 +80,21 @@ class AccountEditorViewModel(
     var change by mutableStateOf<AccountChange?>(null)
         private set
 
-    /** Set when saving would change the opening balance, so that the user is asked first. */
-    var confirmOpening by mutableStateOf(false)
+    /** Set when saving would change the balance, so that the user is asked first. */
+    var confirmBalance by mutableStateOf(false)
         private set
 
     private var original by mutableStateOf<Account?>(null)
+
+    /** The balance when the editor opened. Zero for a new account. */
+    var savedBalancePaisa by mutableLongStateOf(0L)
+        private set
+
+    /**
+     * The field as it opens. A balance below zero is left out, because the field takes no sign and
+     * the number alone would read as money in the account.
+     */
+    private var savedBalanceText = ""
 
     val savedName: String get() = original?.name.orEmpty()
 
@@ -91,16 +102,16 @@ class AccountEditorViewModel(
 
     val hasUnsavedInput: Boolean
         get() {
-            val typed = opening.text.toString()
+            val typed = balance.text.toString()
             if (accountId == null) return name.isNotBlank() || typed.isNotEmpty() || excludeFromTotals
             val saved = original ?: return false
             return name != saved.name || icon != saved.icon || color != saved.color ||
-                typed != formatPkrForInput(saved.openingBalancePaisa) ||
+                typed != savedBalanceText ||
                 excludeFromTotals != saved.excludeFromTotals
         }
 
     init {
-        val restored = savedState.contains(OPENING_KEY)
+        val restored = savedState.contains(BALANCE_KEY)
         viewModelScope.launch {
             try {
                 if (accountId != null) {
@@ -111,20 +122,21 @@ class AccountEditorViewModel(
                     }
                     original = current
                     isInUse = accounts.isInUse(accountId)
+                    savedBalancePaisa = accounts.balanceOf(accountId) ?: 0
+                    if (savedBalancePaisa >= 0) savedBalanceText = formatPkrForInput(savedBalancePaisa)
                     if (!restored) {
                         changeName(current.name)
                         changeIcon(current.icon)
                         changeColor(current.color)
                         changeExclude(current.excludeFromTotals)
-                        val text = formatPkrForInput(current.openingBalancePaisa)
-                        opening.edit { replace(0, length, text) }
+                        balance.edit { replace(0, length, savedBalanceText) }
                     }
                 }
-                savedState[OPENING_KEY] = opening.text.toString()
+                savedState[BALANCE_KEY] = balance.text.toString()
                 isReady = true
-                snapshotFlow { opening.text.toString() }.drop(1).collect {
-                    savedState[OPENING_KEY] = it
-                    openingError = null
+                snapshotFlow { balance.text.toString() }.drop(1).collect {
+                    savedState[BALANCE_KEY] = it
+                    balanceError = null
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -166,19 +178,21 @@ class AccountEditorViewModel(
     }
 
     fun dismissConfirm() {
-        confirmOpening = false
+        confirmBalance = false
     }
 
-    fun save(openingConfirmed: Boolean = false) {
+    fun save(balanceConfirmed: Boolean = false) {
         if (!isReady || isBusy || isFinished) return
-        confirmOpening = false
-        val typed = opening.text.toString()
+        confirmBalance = false
+        val typed = balance.text.toString()
         val parsed = parsePkr(typed.ifEmpty { "0" }, allowZero = true)
-        openingError = (parsed as? AmountParseResult.Invalid)?.error
+        balanceError = (parsed as? AmountParseResult.Invalid)?.error
         if (name.isBlank()) error = AccountError.BlankName
         if (parsed !is AmountParseResult.Valid || name.isBlank()) return
-        if (accountId != null && parsed.paisa != openingBalancePaisa && !openingConfirmed) {
-            confirmOpening = true
+        // Null while the field is as it opened, so that saving a new name leaves the money alone.
+        val newBalance = parsed.paisa.takeIf { typed != savedBalanceText && it != savedBalancePaisa }
+        if (accountId != null && newBalance != null && !balanceConfirmed) {
+            confirmBalance = true
             return
         }
         write {
@@ -186,7 +200,7 @@ class AccountEditorViewModel(
                 accounts.add(name, icon, color, parsed.paisa, excludeFromTotals)
                 change = AccountChange.Added
             } else {
-                accounts.edit(accountId, name, icon, color, parsed.paisa, excludeFromTotals)
+                accounts.edit(accountId, name, icon, color, newBalance, excludeFromTotals)
             }
         }
     }

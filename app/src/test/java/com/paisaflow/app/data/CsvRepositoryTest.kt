@@ -215,6 +215,20 @@ class CsvRepositoryTest {
     }
 
     @Test
+    fun anOpeningBalanceBelowZeroSurvivesExportAndImport() = runTest {
+        val old = phone()
+        old.transfers.add(TransferDraft(500, old.accounts.add("Bank", "bank", 1), FIRST_ACCOUNT_ID, today))
+        old.accounts.edit(FIRST_ACCOUNT_ID, "Cash", "cash", 1, 100, false)
+        val new = phone()
+
+        val summary = new.import(old.export())
+
+        assertEquals(emptyList<Any>(), summary.badRows)
+        assertEquals(-400, new.accounts.find(FIRST_ACCOUNT_ID)!!.openingBalancePaisa)
+        assertEquals(100L, new.accounts.balanceOf(FIRST_ACCOUNT_ID))
+    }
+
+    @Test
     fun anArchivedAccountThatReceivesMoneyComesBack() = runTest {
         val phone = phone()
         val old = phone.accounts.add("Old", "bank", 1)

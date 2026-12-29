@@ -33,6 +33,11 @@ class AccountRepository(
 
     suspend fun find(id: Long): Account? = dao.findById(id)?.toModel()
 
+    /** What the account holds now: its opening balance and everything its entries did. Null if not found. */
+    suspend fun balanceOf(id: Long): Long? = database.withWriteTransaction {
+        dao.findById(id)?.let { Math.addExact(it.openingBalancePaisa, dao.netEntries(id)) }
+    }
+
     /** Whether it has entries, so [remove] would archive it instead of deleting. */
     suspend fun isInUse(id: Long): Boolean = dao.countEntries(id) > 0
 
@@ -45,7 +50,7 @@ class AccountRepository(
         excludeFromTotals: Boolean = false,
     ): Long {
         val cleanName = cleanName(name)
-        requireValidOpening(openingBalancePaisa)
+        requireValidBalance(openingBalancePaisa)
         return database.withWriteTransaction {
             dao.findByName(cleanName)?.let { throw duplicate(it) }
             val now = clock.millis()
@@ -65,27 +70,38 @@ class AccountRepository(
         }
     }
 
-    /** Returns false if the account does not exist. */
+    /**
+     * A [balancePaisa] is what the account holds now. The opening balance is worked out from it, so
+     * that no entry is added or changed; it can end up below zero. Null leaves the opening balance.
+     * Returns false if the account does not exist.
+     */
     suspend fun edit(
         id: Long,
         name: String,
         icon: String,
         color: Int,
-        openingBalancePaisa: Long,
+        balancePaisa: Long?,
         excludeFromTotals: Boolean,
     ): Boolean {
         val cleanName = cleanName(name)
-        requireValidOpening(openingBalancePaisa)
+        balancePaisa?.let(::requireValidBalance)
         return database.withWriteTransaction {
             val current = dao.findById(id) ?: return@withWriteTransaction false
             val sameName = dao.findByName(cleanName)
             if (sameName != null && sameName.id != id) throw duplicate(sameName)
+            val opening = if (balancePaisa == null) {
+                current.openingBalancePaisa
+            } else {
+                Math.subtractExact(balancePaisa, dao.netEntries(id)).also {
+                    require(it in -MAX_TRANSACTION_PAISA..MAX_TRANSACTION_PAISA) { "Opening balance is out of range" }
+                }
+            }
             dao.update(
                 current.copy(
                     name = cleanName,
                     icon = icon,
                     color = color,
-                    openingBalancePaisa = openingBalancePaisa,
+                    openingBalancePaisa = opening,
                     updatedAt = clock.millis(),
                     excludeFromTotals = excludeFromTotals,
                 ),
@@ -119,8 +135,9 @@ class AccountRepository(
         true
     }
 
-    private fun requireValidOpening(paisa: Long) {
-        require(paisa in 0..MAX_TRANSACTION_PAISA) { "Opening balance is out of range" }
+    /** A balance the user types is never below zero. */
+    private fun requireValidBalance(paisa: Long) {
+        require(paisa in 0..MAX_TRANSACTION_PAISA) { "Balance is out of range" }
     }
 
     private fun duplicate(existing: AccountEntity) =

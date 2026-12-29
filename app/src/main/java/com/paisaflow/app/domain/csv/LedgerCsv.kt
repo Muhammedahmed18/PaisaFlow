@@ -176,8 +176,12 @@ private fun readRow(cell: (String) -> String, today: LocalDate): CsvRow {
         ?: throw BadRow(CsvRowError.TYPE)
     val opening = type == CsvRowType.OPENING
 
-    val amount = parsePkr(cell("amount"), allowZero = opening) as? AmountParseResult.Valid
-        ?: throw BadRow(CsvRowError.AMOUNT)
+    // Only an opening balance can be below zero: it is worked out from the balance the user gives.
+    val amountText = cell("amount")
+    val below = opening && amountText.startsWith('-')
+    val parsed = parsePkr(if (below) amountText.drop(1) else amountText, allowZero = opening)
+        as? AmountParseResult.Valid ?: throw BadRow(CsvRowError.AMOUNT)
+    val amountPaisa = if (below) -parsed.paisa else parsed.paisa
 
     fun name(column: String, missing: CsvRowError, max: Int): String {
         val value = unguardText(cell(column)).trim()
@@ -194,7 +198,7 @@ private fun readRow(cell: (String) -> String, today: LocalDate): CsvRow {
             "no", "" -> false
             else -> throw BadRow(CsvRowError.LEFT_OUT)
         }
-        return CsvRow(type, amount.paisa, account, leftOut = leftOut)
+        return CsvRow(type, amountPaisa, account, leftOut = leftOut)
     }
 
     val date = readDate(cell("date"))
@@ -217,7 +221,7 @@ private fun readRow(cell: (String) -> String, today: LocalDate): CsvRow {
         }
     }
     return CsvRow(
-        type, amount.paisa, account, date, time, toAccount, category, note,
+        type, amountPaisa, account, date, time, toAccount, category, note,
         subcategory = subcategory,
     )
 }

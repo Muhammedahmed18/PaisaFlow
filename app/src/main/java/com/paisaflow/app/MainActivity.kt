@@ -13,26 +13,37 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.drawable.toDrawable
+import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.paisaflow.app.data.device.phoneCountry
+import com.paisaflow.app.data.files.CsvFiles
 import com.paisaflow.app.domain.model.ThemePreference
 import com.paisaflow.app.ui.PaisaFlowApp
+import com.paisaflow.app.ui.accounts.AccountEditorScreen
+import com.paisaflow.app.ui.accounts.AccountEditorViewModel
+import com.paisaflow.app.ui.accounts.AccountsViewModel
 import com.paisaflow.app.ui.components.LocalCurrency
+import com.paisaflow.app.ui.data.ImportScreen
+import com.paisaflow.app.ui.data.ImportViewModel
 import com.paisaflow.app.ui.onboarding.OnboardingScreen
 import com.paisaflow.app.ui.onboarding.OnboardingState
 import com.paisaflow.app.ui.onboarding.OnboardingViewModel
 import com.paisaflow.app.ui.theme.PaisaFlowTheme
 import com.paisaflow.app.ui.theme.ThemeTransition
+import kotlinx.coroutines.flow.first
 
 // The scrims enableEdgeToEdge uses by default behind a three-button navigation bar.
 private val LIGHT_SCRIM = Color.argb(0xe6, 0xff, 0xff, 0xff)
@@ -84,12 +95,13 @@ class MainActivity : ComponentActivity() {
                                     container.preferences,
                                     container.accounts,
                                     createSavedStateHandle(),
+                                    country = { phoneCountry(applicationContext) },
                                 )
                             }
                             SideEffect { ready = onboarding.state != OnboardingState.Checking }
-                            when (val state = onboarding.state) {
+                            when (onboarding.state) {
                                 OnboardingState.Checking -> Unit
-                                is OnboardingState.Welcome -> OnboardingScreen(onboarding, state.accountName)
+                                OnboardingState.Welcome -> Welcome(onboarding, container)
                                 OnboardingState.Done -> PaisaFlowApp()
                             }
                         }
@@ -97,6 +109,44 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** The welcome screens, with the import preview and account editor that they open. */
+    @Composable
+    private fun Welcome(onboarding: OnboardingViewModel, container: AppContainer) {
+        val accounts = viewModel {
+            AccountsViewModel(container.accounts, container.transactions, container.transfers)
+        }
+        val state by accounts.state.collectAsStateWithLifecycle()
+        OnboardingScreen(
+            viewModel = onboarding,
+            accounts = state,
+            importPreview = { uri ->
+                ImportScreen(
+                    // Keyed, so that another file is read afresh.
+                    viewModel = viewModel(key = "onboarding_import $uri") {
+                        val files = CsvFiles(applicationContext.contentResolver)
+                        ImportViewModel(
+                            container.csv,
+                            currency = { container.preferences.settings.first().currency },
+                            read = { files.read(uri.toUri()) },
+                        )
+                    },
+                    onBack = onboarding::closeImport,
+                    onImported = onboarding::imported,
+                )
+            },
+            accountEditor = { editor ->
+                key(editor.session) {
+                    AccountEditorScreen(
+                        viewModel = viewModel(key = "onboarding_account ${editor.session}") {
+                            AccountEditorViewModel(container.accounts, createSavedStateHandle(), editor.accountId)
+                        },
+                        onClose = { onboarding.closeEditor() },
+                    )
+                }
+            },
+        )
     }
 
     /** From Android 12 the system can be told the choice, so that the launch screen matches it too. */

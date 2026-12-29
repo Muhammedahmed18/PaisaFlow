@@ -35,10 +35,18 @@ data class CategorySpend(val categoryId: Long, val paisa: Long)
  * Expenses of [transactions] in [range] by category, the largest first. Together they add up to
  * the expense figure [totalsOf] gives for the same input.
  */
-fun spendingByCategory(transactions: List<Transaction>, range: DateRange): List<CategorySpend> {
+fun spendingByCategory(transactions: List<Transaction>, range: DateRange): List<CategorySpend> =
+    amountsByCategory(transactions, range, TransactionType.EXPENSE)
+
+/** [spendingByCategory] for either type: income by category works the same way. */
+fun amountsByCategory(
+    transactions: List<Transaction>,
+    range: DateRange,
+    type: TransactionType,
+): List<CategorySpend> {
     val spent = mutableMapOf<Long, Long>()
     for (transaction in transactions) {
-        if (transaction.type != TransactionType.EXPENSE || transaction.date !in range) continue
+        if (transaction.type != type || transaction.date !in range) continue
         spent[transaction.categoryId] =
             Math.addExact(spent[transaction.categoryId] ?: 0L, transaction.amountPaisa)
     }

@@ -31,5 +31,7 @@ fun inMemoryDatabase(): PaisaFlowDatabase =
 /** Sets the opening balance of the account every database starts with. */
 suspend fun AccountRepository.setFirstOpening(paisa: Long) {
     val first = checkNotNull(find(FIRST_ACCOUNT_ID))
-    edit(first.id, first.name, first.icon, first.color, paisa, first.excludeFromTotals)
+    // edit takes the current balance, so add what the entries have done since the opening one.
+    val entries = checkNotNull(balanceOf(first.id)) - first.openingBalancePaisa
+    edit(first.id, first.name, first.icon, first.color, paisa + entries, first.excludeFromTotals)
 }

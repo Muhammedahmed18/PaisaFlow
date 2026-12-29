@@ -68,6 +68,8 @@ fun HistoryScreen(
     /** An account to filter by on arrival, from a tap on Home. */
     accountRequest: Long?,
     onAccountRequestTaken: () -> Unit,
+    categoryRequest: Long?,
+    onCategoryRequestTaken: () -> Unit,
     snackbar: SnackbarHostState,
     modifier: Modifier = Modifier,
 ) {
@@ -75,6 +77,12 @@ fun HistoryScreen(
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
     var pickingDates by rememberSaveable { mutableStateOf(false) }
 
+    LaunchedEffect(categoryRequest) {
+        if (categoryRequest != null) {
+            viewModel.showCategory(categoryRequest)
+            onCategoryRequestTaken()
+        }
+    }
     LaunchedEffect(accountRequest) {
         if (accountRequest != null) {
             viewModel.clearFilters()

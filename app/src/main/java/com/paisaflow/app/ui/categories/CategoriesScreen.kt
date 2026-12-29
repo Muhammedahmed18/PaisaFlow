@@ -1,5 +1,6 @@
 package com.paisaflow.app.ui.categories
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -32,9 +34,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -55,9 +60,12 @@ import com.paisaflow.app.R
 import com.paisaflow.app.domain.model.Category
 import com.paisaflow.app.domain.model.CategoryIcon
 import com.paisaflow.app.domain.model.TransactionType
+import com.paisaflow.app.domain.money.formatMoney
 import com.paisaflow.app.ui.components.BackTopBar
+import com.paisaflow.app.ui.components.LocalCurrency
 import com.paisaflow.app.ui.components.ToggleRow
 import com.paisaflow.app.ui.components.rowColors
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun CategoriesScreen(
@@ -65,6 +73,7 @@ fun CategoriesScreen(
     onBack: () -> Unit,
     onNew: (TransactionType) -> Unit,
     onEdit: (Category) -> Unit,
+    onShow: (Category) -> Unit,
     snackbar: SnackbarHostState,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -76,6 +85,7 @@ fun CategoriesScreen(
         onBack,
         onNew,
         onEdit,
+        onShow,
         snackbar,
     )
 }
@@ -89,13 +99,30 @@ fun CategoriesContent(
     onBack: () -> Unit,
     onNew: (TransactionType) -> Unit,
     onEdit: (Category) -> Unit,
+    onShow: (Category) -> Unit,
     snackbar: SnackbarHostState,
     modifier: Modifier = Modifier,
 ) {
+    // The list, for dragging into order, restoring and editing subcategories.
+    var editing by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = editing) { editing = false }
     Surface(modifier = modifier.fillMaxSize()) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             BackTopBar(stringResource(R.string.categories_title), onBack)
-            TypeSelector(state.type, onSelectType, Modifier.padding(horizontal = 16.dp))
+            TypeSelector(state, onSelectType, Modifier.padding(horizontal = 16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    state.month?.let { DateTimeFormatter.ofPattern("MMMM yyyy").format(it) }.orEmpty(),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                TextButton(onClick = { editing = !editing }) {
+                    Text(stringResource(if (editing) R.string.categories_done else R.string.categories_reorder))
+                }
+            }
             val listState = rememberLazyListState()
             val haptics = LocalHapticFeedback.current
             val scope = rememberCoroutineScope()
@@ -114,7 +141,15 @@ fun CategoriesContent(
             }
             AutoScroll(reorder)
             Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {
-                LazyColumn(state = listState, modifier = Modifier.fillMaxSize().reorderable(reorder)) {
+                if (!editing && !state.loadFailed && !state.isLoading) {
+                    CategoryTiles(
+                        state = state,
+                        onShow = onShow,
+                        onEdit = onEdit,
+                        onNew = { onNew(state.type) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else LazyColumn(state = listState, modifier = Modifier.fillMaxSize().reorderable(reorder)) {
                     if (state.loadFailed) {
                         item { Note(stringResource(R.string.categories_load_error), isError = true) }
                     } else if (!state.isLoading) {
@@ -185,7 +220,7 @@ fun CategoriesContent(
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
             }
-            Button(
+            if (editing) Button(
                 onClick = { onNew(state.type) },
                 modifier = Modifier
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
@@ -201,10 +236,12 @@ fun CategoriesContent(
 /** Expense or income, as a connected pair of toggle buttons. */
 @Composable
 private fun TypeSelector(
-    selected: TransactionType,
+    state: CategoriesUiState,
     onSelect: (TransactionType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val selected = state.type
+    val currency = LocalCurrency.current
     ToggleRow(modifier) { button ->
         listOf(TransactionType.EXPENSE, TransactionType.INCOME).forEachIndexed { index, type ->
             ToggleButton(
@@ -225,11 +262,21 @@ private fun TypeSelector(
                         modifier = Modifier.padding(end = 8.dp).size(18.dp),
                     )
                 }
-                Text(
-                    stringResource(
-                        if (type == TransactionType.EXPENSE) R.string.type_expense else R.string.type_income,
-                    ),
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        stringResource(
+                            if (type == TransactionType.EXPENSE) R.string.type_expense else R.string.type_income,
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    Text(
+                        formatMoney(
+                            if (type == TransactionType.EXPENSE) state.expensePaisa else state.incomePaisa,
+                            currency,
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
             }
         }
     }

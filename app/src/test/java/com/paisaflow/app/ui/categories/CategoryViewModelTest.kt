@@ -3,6 +3,7 @@ package com.paisaflow.app.ui.categories
 import androidx.lifecycle.SavedStateHandle
 import com.paisaflow.app.data.TestClock
 import com.paisaflow.app.data.inMemoryDatabase
+import com.paisaflow.app.data.repository.AccountRepository
 import com.paisaflow.app.data.repository.CategoryRepository
 import com.paisaflow.app.data.repository.TransactionRepository
 import com.paisaflow.app.domain.model.TransactionDraft
@@ -149,7 +150,13 @@ class CategoryViewModelTest {
         transactions.add(TransactionDraft(500, EXPENSE, food, LocalDate.of(2026, 12, 1)))
         categories.remove(food)
 
-        val viewModel = CategoriesViewModel(categories, SavedStateHandle())
+        val viewModel = CategoriesViewModel(
+            categories,
+            transactions,
+            AccountRepository(database, TestClock()),
+            { LocalDate.of(2026, 12, 24) },
+            SavedStateHandle(),
+        )
         suspend fun next(match: (CategoriesUiState) -> Boolean) =
             withTimeout(5_000) { viewModel.state.first(match) }
 
@@ -178,5 +185,26 @@ class CategoryViewModelTest {
 
         val food = stored().single { it.name == "Food" }
         assertEquals(listOf("Tea"), stored().filter { it.parentId == food.id }.map { it.name })
+    }
+
+    @Test
+    fun thisMonthsAmountsIncludeSubcategoriesAndLeaveOutSavings() = runBlocking {
+        val accounts = AccountRepository(database, TestClock())
+        val food = categories.add("Meals", EXPENSE, "food", 1)
+        val tea = categories.add("Tea", EXPENSE, "coffee", 1, parentId = food)
+        val savings = accounts.add("Pot", "bank", 1, excludeFromTotals = true)
+        val day = LocalDate.of(2026, 12, 3)
+        transactions.add(TransactionDraft(500, EXPENSE, food, day))
+        transactions.add(TransactionDraft(200, EXPENSE, tea, day))
+        transactions.add(TransactionDraft(900, EXPENSE, food, day.minusMonths(1)))
+        transactions.add(TransactionDraft(4_000, EXPENSE, food, day, accountId = savings))
+        val viewModel = CategoriesViewModel(
+            categories, transactions, accounts, { day }, SavedStateHandle(),
+        )
+
+        val state = withTimeout(5_000) { viewModel.state.first { !it.isLoading } }
+
+        assertEquals(700L, state.amounts[food])
+        assertEquals(700L, state.expensePaisa)
     }
 }

@@ -1,6 +1,5 @@
 package com.paisaflow.app.ui.onboarding
 
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.SavedStateHandle
 import com.paisaflow.app.data.TestClock
@@ -29,7 +28,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -67,75 +66,103 @@ class OnboardingViewModelTest {
         database.close()
     }
 
-    private fun viewModel() = OnboardingViewModel(preferences, accounts, SavedStateHandle())
+    private var country = "PK"
 
-    private fun OnboardingViewModel.settled(): OnboardingState = runBlocking {
-        withTimeout(5_000) { while (state == OnboardingState.Checking) delay(10) }
-        state
+    private fun viewModel(saved: SavedStateHandle = SavedStateHandle()) =
+        OnboardingViewModel(preferences, accounts, saved, { country }, detectMillis = 0)
+
+    private fun until(done: () -> Boolean) = runBlocking { withTimeout(10_000) { while (!done()) delay(10) } }
+
+    private fun OnboardingViewModel.settled(): OnboardingState {
+        until { state != OnboardingState.Checking }
+        return state
     }
 
-    private fun OnboardingViewModel.finishAndWait() = runBlocking {
-        finish()
-        withTimeout(5_000) { while (state != OnboardingState.Done) delay(10) }
+    private fun OnboardingViewModel.nextTo(wanted: OnboardingStep) {
+        until { !isBusy && (step != OnboardingStep.CURRENCY || currency != null) }
+        next()
+        until { step == wanted && !isBusy }
     }
 
     private fun openings() = runBlocking { accounts.observeAll().first().map { it.openingBalancePaisa } }
 
     private fun completed() = runBlocking { preferences.onboardingCompleted.first() }
 
+    private fun savedCurrency() = runBlocking { preferences.settings.first().currency }
+
     @Test
-    fun pagesGoForwardAndBackAndAreRemembered() {
-        val saved = SavedStateHandle()
-        val model = OnboardingViewModel(preferences, accounts, saved)
-        model.settled()
+    fun theCurrencyIsFoundFromThePhoneAndSaved() {
+        country = "ae"
+        val viewModel = viewModel()
+        assertEquals(OnboardingState.Welcome, viewModel.settled())
+        assertNull(viewModel.currency)
 
-        model.back()
-        assertEquals(OnboardingStep.WELCOME, model.step)
-        model.next()
-        model.next()
-        model.next()
-        assertEquals(OnboardingStep.BALANCE, model.step)
-        model.back()
+        viewModel.nextTo(OnboardingStep.CURRENCY)
+        viewModel.nextTo(OnboardingStep.IMPORT)
 
-        assertEquals(OnboardingStep.CURRENCY, OnboardingViewModel(preferences, accounts, saved).step)
+        assertEquals(Currency.AED, savedCurrency())
+        assertEquals(true, viewModel.foundFromPhone)
     }
 
     @Test
-    fun newInstallAsksAndSavesTheOpeningBalance() {
+    fun anUnknownCountryStartsWithRupeesAndAPickedCurrencyIsKept() {
+        country = ""
         val viewModel = viewModel()
-        assertEquals(OnboardingState.Welcome("Cash"), viewModel.settled())
+        viewModel.settled()
+        viewModel.nextTo(OnboardingStep.CURRENCY)
+        until { viewModel.currency != null }
+        assertEquals(Currency.PKR, viewModel.currency)
+        assertEquals(false, viewModel.foundFromPhone)
 
         viewModel.changeCurrency(Currency.USD)
-        viewModel.opening.setTextAndPlaceCursorAtEnd("25000.50")
-        viewModel.finishAndWait()
+        viewModel.nextTo(OnboardingStep.IMPORT)
 
-        assertEquals(listOf(2_500_050L), openings())
-        assertEquals(Currency.USD, runBlocking { preferences.settings.first().currency })
+        assertEquals(Currency.USD, savedCurrency())
+    }
+
+    @Test
+    fun finishingTheLastPageMarksItDone() {
+        val viewModel = viewModel()
+        viewModel.settled()
+        viewModel.nextTo(OnboardingStep.CURRENCY)
+        viewModel.nextTo(OnboardingStep.IMPORT)
+        viewModel.nextTo(OnboardingStep.ACCOUNTS)
+        viewModel.next()
+        until { viewModel.state == OnboardingState.Done }
+
         assertEquals(true, completed())
         assertEquals(OnboardingState.Done, viewModel().settled())
     }
 
     @Test
-    fun anEmptyAmountStartsFromZero() {
-        val viewModel = viewModel()
+    fun itComesBackAfterAnImportUntilItIsFinished() {
+        val saved = SavedStateHandle()
+        val viewModel = viewModel(saved)
         viewModel.settled()
+        viewModel.nextTo(OnboardingStep.CURRENCY)
+        viewModel.nextTo(OnboardingStep.IMPORT)
+        viewModel.openImport("content://file.csv")
+        runBlocking { accounts.add("Bank", "bank", 1, 500) }
+        viewModel.imported()
 
-        viewModel.finishAndWait()
+        val restored = viewModel(saved)
 
-        assertEquals(listOf(0L), openings())
-        assertEquals(true, completed())
+        assertEquals(OnboardingState.Welcome, restored.settled())
+        assertEquals(OnboardingStep.ACCOUNTS, restored.step)
+        assertEquals(true, restored.hasImported)
+        assertNull(restored.importFile)
     }
 
     @Test
-    fun anAmountThatIsNotOneStaysOnTheScreen() {
+    fun eachAccountEditorGetsItsOwnSession() {
         val viewModel = viewModel()
-        viewModel.settled()
+        viewModel.openEditor(null)
+        val first = viewModel.editor
+        viewModel.closeEditor()
+        viewModel.openEditor(1)
 
-        viewModel.opening.setTextAndPlaceCursorAtEnd(".")
-        viewModel.finish()
-
-        assertNotNull(viewModel.openingError)
-        assertEquals(false, completed())
+        assertEquals(OnboardingEditor(null, 1), first)
+        assertEquals(OnboardingEditor(1, 2), viewModel.editor)
     }
 
     @Test
@@ -165,17 +192,5 @@ class OnboardingViewModelTest {
 
         assertEquals(OnboardingState.Done, viewModel().settled())
         assertEquals(listOf(0L, 0L), openings())
-    }
-
-    @Test
-    fun aBalanceSetWhileTheScreenWasOpenIsNotOverwritten() {
-        val viewModel = viewModel()
-        viewModel.settled()
-        runBlocking { accounts.setFirstOpening(700) }
-
-        viewModel.opening.setTextAndPlaceCursorAtEnd("5")
-        viewModel.finishAndWait()
-
-        assertEquals(listOf(700L), openings())
     }
 }

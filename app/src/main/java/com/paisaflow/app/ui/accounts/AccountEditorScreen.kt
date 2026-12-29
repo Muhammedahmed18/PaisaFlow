@@ -81,22 +81,27 @@ fun AccountEditorScreen(
             )
             if (viewModel.error.isAboutName) ErrorText(viewModel)
             OutlinedTextField(
-                state = viewModel.opening,
-                label = { Text(stringResource(R.string.account_opening)) },
+                state = viewModel.balance,
+                label = { Text(stringResource(R.string.account_balance)) },
                 prefix = { Text(currency.prefix) },
                 placeholder = { Text("0") },
                 supportingText = {
                     Text(
-                        stringResource(
-                            when (viewModel.openingError) {
-                                null -> R.string.account_opening_help
-                                AmountError.TOO_LARGE -> R.string.amount_error_large
-                                else -> R.string.amount_error_invalid
-                            },
-                        ),
+                        when (viewModel.balanceError) {
+                            null -> if (viewModel.savedBalancePaisa < 0) {
+                                stringResource(
+                                    R.string.account_balance_below_zero,
+                                    formatBalance(viewModel.savedBalancePaisa, currency),
+                                )
+                            } else {
+                                stringResource(R.string.account_balance_help)
+                            }
+                            AmountError.TOO_LARGE -> stringResource(R.string.amount_error_large)
+                            else -> stringResource(R.string.amount_error_invalid)
+                        },
                     )
                 },
-                isError = viewModel.openingError != null,
+                isError = viewModel.balanceError != null,
                 inputTransformation = AmountInputTransformation,
                 outputTransformation = AmountOutputTransformation,
                 lineLimits = TextFieldLineLimits.SingleLine,
@@ -142,14 +147,14 @@ fun AccountEditorScreen(
         }
     }
 
-    if (viewModel.confirmOpening) {
+    if (viewModel.confirmBalance) {
         AlertDialog(
             onDismissRequest = viewModel::dismissConfirm,
-            title = { Text(stringResource(R.string.account_opening_change_title)) },
-            text = { Text(stringResource(R.string.account_opening_change_text)) },
+            title = { Text(stringResource(R.string.account_balance_change_title)) },
+            text = { Text(stringResource(R.string.account_balance_change_text)) },
             confirmButton = {
-                TextButton(onClick = { viewModel.save(openingConfirmed = true) }) {
-                    Text(stringResource(R.string.account_opening_change_confirm))
+                TextButton(onClick = { viewModel.save(balanceConfirmed = true) }) {
+                    Text(stringResource(R.string.account_balance_change_confirm))
                 }
             },
             dismissButton = {

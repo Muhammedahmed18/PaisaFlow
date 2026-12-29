@@ -99,6 +99,8 @@ fun PaisaFlowApp(
     val scope = rememberCoroutineScope()
     // The account tapped on Home, which History then filters by.
     var accountRequest by rememberSaveable { mutableStateOf<Long?>(null) }
+    // The category tapped on Categories, likewise.
+    var categoryRequest by rememberSaveable { mutableStateOf<Long?>(null) }
     val resources = LocalResources.current
 
     fun confirm(message: Int) {
@@ -228,6 +230,8 @@ fun PaisaFlowApp(
                             onEdit = { open(key, editorKey(it)) },
                             accountRequest = accountRequest,
                             onAccountRequestTaken = { accountRequest = null },
+                            categoryRequest = categoryRequest,
+                            onCategoryRequestTaken = { categoryRequest = null },
                             snackbar = snackbar,
                         )
                         TopLevelDestination.Insights -> InsightsScreen(
@@ -258,11 +262,21 @@ fun PaisaFlowApp(
                         )
                         CategoriesKey -> CategoriesScreen(
                             viewModel = viewModel {
-                                CategoriesViewModel(container.categories, createSavedStateHandle())
+                                CategoriesViewModel(
+                                    container.categories,
+                                    container.transactions,
+                                    container.accounts,
+                                    container::today,
+                                    createSavedStateHandle(),
+                                )
                             },
                             onBack = { close(key) },
                             onNew = { type -> open(key, CategoryEditorKey(null, type)) },
                             onEdit = { open(key, CategoryEditorKey(it.id, it.type)) },
+                            onShow = {
+                                categoryRequest = it.id
+                                backStack.switchTopLevel(TopLevelDestination.History, start)
+                            },
                             snackbar = snackbar,
                         )
                         is CategoryEditorKey -> CategoryEditorScreen(

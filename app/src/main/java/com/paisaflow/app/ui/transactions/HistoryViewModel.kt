@@ -194,6 +194,16 @@ class HistoryViewModel(
         savedState[TRANSFERS_KEY] = true
     }
 
+    /** What this month's figure for [categoryId] on the Categories screen is made of. */
+    fun showCategory(categoryId: Long) {
+        chooseAccount(null)
+        changeQuery("")
+        savedState[TYPE_KEY] = null
+        savedState[TRANSFERS_KEY] = false
+        savedState[PRESET_KEY] = DatePreset.THIS_MONTH.name
+        savedState[CATEGORY_KEY] = categoryId
+    }
+
     /** Null shows every account. */
     fun chooseAccount(id: Long?) {
         savedState[ACCOUNT_KEY] = id

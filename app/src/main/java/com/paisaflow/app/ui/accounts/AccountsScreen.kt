@@ -2,7 +2,6 @@ package com.paisaflow.app.ui.accounts
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -11,7 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHost
@@ -26,16 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.paisaflow.app.R
-import com.paisaflow.app.domain.money.formatBalance
 import com.paisaflow.app.ui.components.BackTopBar
-import com.paisaflow.app.ui.components.LocalCurrency
-import com.paisaflow.app.ui.components.isLargeText
-import com.paisaflow.app.ui.components.rowColors
 
 @Composable
 fun AccountsScreen(
@@ -46,7 +39,6 @@ fun AccountsScreen(
     snackbar: SnackbarHostState,
     modifier: Modifier = Modifier,
 ) {
-    val currency = LocalCurrency.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     Surface(modifier = modifier.fillMaxSize()) {
         Column {
@@ -59,20 +51,7 @@ fun AccountsScreen(
                         if (state.actionFailed) {
                             item { Note(stringResource(R.string.category_error_save)) }
                         }
-                        item {
-                            val total = formatBalance(state.totalPaisa, currency)
-                            Note(
-                                stringResource(R.string.accounts_total, total),
-                                warning = state.totalPaisa < 0,
-                            )
-                        }
-                        itemsIndexed(state.active, key = { _, it -> it.account.id }) { index, item ->
-                            AccountRow(
-                                item,
-                                ListItemDefaults.segmentedShapes(index, state.active.size),
-                                onClick = { onEdit(item.account.id) },
-                            )
-                        }
+                        accountOverview(state, onEdit)
                         item { Note(stringResource(R.string.accounts_archived_note)) }
                         if (state.archived.isNotEmpty()) {
                             item {
@@ -114,69 +93,11 @@ fun AccountsScreen(
 }
 
 @Composable
-private fun AccountRow(
-    item: AccountBalance,
-    shapes: ListItemShapes,
-    onClick: (() -> Unit)? = null,
-    action: @Composable () -> Unit = {},
-) {
-    val large = isLargeText()
-    val balance = @Composable {
-        BalanceText(item.balancePaisa, MaterialTheme.typography.titleMedium)
-    }
-    val modifier = Modifier.padding(bottom = ListItemDefaults.SegmentedGap).heightIn(min = 64.dp)
-    val tile = @Composable { AccountTile(item.account) }
-    // With large text the balance goes under the name, which it would otherwise crush.
-    val trailing = @Composable {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (!large) balance()
-            action()
-        }
-    }
-    val supporting: (@Composable () -> Unit)? = if (item.account.excludeFromTotals || large) {
-        {
-            Column {
-                if (item.account.excludeFromTotals) Text(stringResource(R.string.account_excluded))
-                if (large) balance()
-            }
-        }
-    } else {
-        null
-    }
-    val name = @Composable { Text(item.account.name, style = MaterialTheme.typography.titleMedium) }
-    if (onClick == null) {
-        SegmentedListItem(
-            shapes = shapes,
-            modifier = modifier,
-            colors = rowColors(),
-            verticalAlignment = Alignment.CenterVertically,
-            leadingContent = tile,
-            trailingContent = trailing,
-            supportingContent = supporting,
-            content = name,
-        )
-    } else {
-        val edit = stringResource(R.string.category_edit, item.account.name)
-        SegmentedListItem(
-            onClick = onClick,
-            shapes = shapes,
-            modifier = modifier.semantics { onClick(label = edit, action = null) },
-            colors = rowColors(),
-            verticalAlignment = Alignment.CenterVertically,
-            leadingContent = tile,
-            trailingContent = trailing,
-            supportingContent = supporting,
-            content = name,
-        )
-    }
-}
-
-@Composable
-private fun Note(text: String, warning: Boolean = false) {
+private fun Note(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall,
-        color = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(vertical = 8.dp),
     )
 }

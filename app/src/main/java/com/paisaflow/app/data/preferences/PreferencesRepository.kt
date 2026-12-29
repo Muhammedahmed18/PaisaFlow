@@ -38,6 +38,15 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
         .map { it[ONBOARDING_COMPLETED] ?: false }
         .distinctUntilChanged()
 
+    /** True from the first thing the welcome screen saves until it is finished. */
+    val onboardingStarted: Flow<Boolean> = preferences
+        .map { it[ONBOARDING_STARTED] ?: false }
+        .distinctUntilChanged()
+
+    suspend fun setOnboardingStarted() {
+        dataStore.edit { it[ONBOARDING_STARTED] = true }
+    }
+
     suspend fun setTheme(theme: ThemePreference) {
         dataStore.edit { it[THEME] = theme.name }
     }
@@ -63,6 +72,7 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val WALLPAPER_COLORS = booleanPreferencesKey("wallpaper_colors")
         val PURE_BLACK = booleanPreferencesKey("pure_black")
         val CURRENCY = stringPreferencesKey("currency")
+        val ONBOARDING_STARTED = booleanPreferencesKey("onboarding_started")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 }

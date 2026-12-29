@@ -6,6 +6,7 @@ import com.paisaflow.app.data.repository.AccountRepository
 import com.paisaflow.app.data.repository.TransactionRepository
 import com.paisaflow.app.data.repository.TransferRepository
 import com.paisaflow.app.domain.calculation.accountBalances
+import com.paisaflow.app.domain.calculation.savingsBalancePaisa
 import com.paisaflow.app.domain.calculation.totalBalancePaisa
 import com.paisaflow.app.domain.model.Account
 import kotlin.coroutines.cancellation.CancellationException
@@ -24,6 +25,8 @@ data class AccountsUiState(
     val active: List<AccountBalance> = emptyList(),
     val archived: List<AccountBalance> = emptyList(),
     val totalPaisa: Long = 0,
+    /** What is in the accounts kept in Savings. */
+    val savingsPaisa: Long = 0,
     val isLoading: Boolean = true,
     val loadFailed: Boolean = false,
     val actionFailed: Boolean = false,
@@ -51,13 +54,13 @@ class AccountsViewModel(
 
     val state: StateFlow<AccountsUiState> = combine(balances, actionFailed) { all, failed ->
         val (archived, active) = all.orEmpty().partition { it.account.isArchived }
+        val accountList = all.orEmpty().map { it.account }
+        val balanceById = all.orEmpty().associate { it.account.id to it.balancePaisa }
         AccountsUiState(
+            savingsPaisa = savingsBalancePaisa(accountList.filterNot { it.isArchived }, balanceById),
             active = active,
             archived = archived,
-            totalPaisa = totalBalancePaisa(
-                all.orEmpty().map { it.account },
-                all.orEmpty().associate { it.account.id to it.balancePaisa },
-            ),
+            totalPaisa = totalBalancePaisa(accountList, balanceById),
             isLoading = false,
             loadFailed = all == null,
             actionFailed = failed,

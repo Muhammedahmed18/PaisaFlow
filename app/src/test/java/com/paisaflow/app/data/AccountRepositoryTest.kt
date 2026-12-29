@@ -60,6 +60,41 @@ class AccountRepositoryTest {
     }
 
     @Test
+    fun aCurrentBalanceSetsTheOpeningOneAndLeavesTheEntries() = runBlocking {
+        val bank = accounts.add("Bank", "bank", 1)
+        spend(11_550, bank)
+
+        accounts.edit(bank, "Bank", "bank", 1, 11_550, false)
+        assertEquals(11_550L, accounts.balanceOf(bank))
+        assertEquals(23_100L, accounts.find(bank)!!.openingBalancePaisa)
+        assertEquals(1, transactions.observeAll().first().size)
+
+        spend(2_500, bank)
+        assertEquals(9_050L, accounts.balanceOf(bank))
+    }
+
+    @Test
+    fun theOpeningBalanceCanEndUpBelowZero() = runBlocking {
+        val bank = accounts.add("Bank", "bank", 1, 10_000)
+        transfers.add(TransferDraft(4_000, FIRST_ACCOUNT_ID, bank, today))
+
+        accounts.edit(bank, "Bank", "bank", 1, 1_000, false)
+
+        assertEquals(-3_000L, accounts.find(bank)!!.openingBalancePaisa)
+        assertEquals(1_000L, balances().getValue(bank))
+    }
+
+    @Test
+    fun editingWithoutABalanceKeepsTheOpeningOne() = runBlocking {
+        spend(300, FIRST_ACCOUNT_ID)
+
+        accounts.edit(FIRST_ACCOUNT_ID, "Wallet", "cash", 1, null, false)
+
+        assertEquals(0L, accounts.find(FIRST_ACCOUNT_ID)!!.openingBalancePaisa)
+        assertEquals(-300L, accounts.balanceOf(FIRST_ACCOUNT_ID))
+    }
+
+    @Test
     fun namesAreUniqueIgnoringCase(): Unit = runBlocking {
         assertThrows(DuplicateAccountNameException::class.java) {
             runBlocking { accounts.add(" cash ", "cash", 1) }
