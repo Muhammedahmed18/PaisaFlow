@@ -12,7 +12,7 @@ Track what you earn and spend, see where it goes, and keep every record on your 
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Release-v1.1.0-007ec6" alt="Release v1.1.0">
+  <img src="https://img.shields.io/badge/Release-v1.2.0-007ec6" alt="Release v1.2.0">
   <img src="https://img.shields.io/badge/Android-8.0%2B-3ddc84?logo=android&logoColor=white" alt="Android 8.0 and later">
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?logo=kotlin&logoColor=white" alt="Kotlin and Jetpack Compose">
   <img src="https://img.shields.io/badge/Offline-first-00695a" alt="Offline first">
@@ -34,7 +34,7 @@ Track what you earn and spend, see where it goes, and keep every record on your 
 
 | Add a transaction | Categories | Dark theme |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/add-transaction.png" width="250" alt="Add transaction sheet with amount, account, category, date and note"> | <img src="docs/screenshots/categories.png" width="250" alt="List of expense categories"> | <img src="docs/screenshots/home-dark.png" width="250" alt="Home screen in the dark theme"> |
+| <img src="docs/screenshots/add-transaction.png" width="250" alt="Add transaction sheet with amount, account, category, date and note"> | <img src="docs/screenshots/categories.png" width="250" alt="Expense categories with this month's spending in each"> | <img src="docs/screenshots/home-dark.png" width="250" alt="Home screen in the dark theme"> |
 
 <sub>Rendered from the app's own screens in a simulator (Robolectric), not captured on a phone, so the system status bar is missing. All names and amounts are made-up sample data.</sub>
 
