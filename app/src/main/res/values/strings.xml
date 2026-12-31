@@ -144,8 +144,6 @@
     <string name="account_balance_change_title">Change the balance?</string>
     <string name="account_balance_change_text">No entry is added or changed. Your total changes too if the account counts in it.</string>
     <string name="account_balance_change_confirm">Change</string>
-    <string name="account_delete">Delete account</string>
-    <string name="account_archive">Archive account</string>
     <string name="account_delete_text">No entry uses it. This cannot be undone.</string>
     <string name="account_delete_text_opening">No entry uses it. Its balance of %1$s leaves your total. This cannot be undone.</string>
     <string name="account_archive_text">Its past entries keep it. You can\'t pick it for new ones until you restore it.</string>

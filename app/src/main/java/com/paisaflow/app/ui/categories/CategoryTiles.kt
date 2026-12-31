@@ -2,7 +2,6 @@ package com.paisaflow.app.ui.categories
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +16,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
@@ -33,6 +31,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.paisaflow.app.R
 import com.paisaflow.app.domain.calculation.percentOf
@@ -87,14 +86,14 @@ internal fun CategoryTiles(
         item {
             OutlinedCard(
                 onClick = onNew,
-                shape = RoundedCornerShape(24.dp),
+                shape = MaterialTheme.shapes.extraLargeIncreased,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth().height(if (large) 72.dp else 144.dp),
             ) {
                 Box(Modifier.fillMaxSize(), Alignment.Center) {
                     Text(
                         stringResource(R.string.category_new),
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleSmallEmphasized,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
@@ -114,7 +113,7 @@ private fun CategoryAmountTile(
 ) {
     val color = Color(category.color)
     val level by animateFloatAsState(fill, label = "fill")
-    val shape = RoundedCornerShape(24.dp)
+    val shape = MaterialTheme.shapes.extraLargeIncreased
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = shape) {
         Column(
             modifier = Modifier
@@ -150,7 +149,11 @@ private fun CategoryAmountTile(
                 )
             }
             Text(category.name, style = MaterialTheme.typography.titleSmall, maxLines = 2)
-            Text(formatMoney(amountPaisa, LocalCurrency.current), style = MaterialTheme.typography.titleMedium)
+            Text(
+                formatMoney(amountPaisa, LocalCurrency.current),
+                style = MaterialTheme.typography.titleLargeEmphasized,
+                fontWeight = FontWeight.Bold,
+            )
         }
     }
 }

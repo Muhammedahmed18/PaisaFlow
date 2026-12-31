@@ -1,10 +1,14 @@
 package com.paisaflow.app.ui.transactions
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
@@ -73,7 +77,8 @@ fun PickDateDialog(
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(
+            Button(
+                shapes = ButtonDefaults.shapes(),
                 onClick = {
                     state.selectedDateMillis?.let {
                         onPick(it.toPickedDate())
@@ -114,23 +119,27 @@ fun PickTimeDialog(
         } else {
             { TimePickerDialogDefaults.DisplayModeToggle({ typing = !typing }, mode) }
         },
+        // All three answers share one row that wraps. Side by side they push OK off the dialog
+        // at large text sizes.
         confirmButton = {
-            TextButton(
-                onClick = {
-                    onPick(LocalTime.of(state.hour, state.minute))
-                    onDismiss()
-                },
-            ) { Text(stringResource(R.string.ok)) }
+            FlowRow(horizontalArrangement = Arrangement.End) {
+                TextButton(
+                    onClick = {
+                        onPick(null)
+                        onDismiss()
+                    },
+                ) { Text(stringResource(R.string.time_remove)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                Button(
+                    shapes = ButtonDefaults.shapes(),
+                    onClick = {
+                        onPick(LocalTime.of(state.hour, state.minute))
+                        onDismiss()
+                    },
+                ) { Text(stringResource(R.string.ok)) }
+            }
         },
-        dismissButton = {
-            TextButton(
-                onClick = {
-                    onPick(null)
-                    onDismiss()
-                },
-            ) { Text(stringResource(R.string.time_remove)) }
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-        },
+        dismissButton = null,
     ) {
         if (mode == TimePickerDisplayMode.Picker) TimePicker(state) else TimeInput(state)
     }
@@ -165,7 +174,8 @@ fun DateRangeDialog(
                         }
                     },
                     actions = {
-                        TextButton(
+                        Button(
+                            shapes = ButtonDefaults.shapes(),
                             onClick = {
                                 state.selectedStartDateMillis?.let { start ->
                                     // One tapped day is a range of that day.

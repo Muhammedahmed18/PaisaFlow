@@ -6,10 +6,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarDefaults
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarDefaults
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -39,13 +40,7 @@ import androidx.navigation3.ui.NavDisplay
 import com.paisaflow.app.AppContainer
 import com.paisaflow.app.PaisaFlowApplication
 import com.paisaflow.app.R
-import androidx.core.net.toUri
 import com.paisaflow.app.data.files.CsvFiles
-import com.paisaflow.app.ui.data.ExportViewModel
-import com.paisaflow.app.ui.data.ImportScreen
-import com.paisaflow.app.ui.data.ImportViewModel
-import com.paisaflow.app.ui.navigation.CsvImportKey
-import kotlinx.coroutines.flow.first
 import com.paisaflow.app.domain.model.LedgerEntry
 import com.paisaflow.app.domain.model.Transfer
 import com.paisaflow.app.ui.accounts.AccountChange
@@ -58,6 +53,9 @@ import com.paisaflow.app.ui.categories.CategoriesViewModel
 import com.paisaflow.app.ui.categories.CategoryChange
 import com.paisaflow.app.ui.categories.CategoryEditorScreen
 import com.paisaflow.app.ui.categories.CategoryEditorViewModel
+import com.paisaflow.app.ui.data.ExportViewModel
+import com.paisaflow.app.ui.data.ImportScreen
+import com.paisaflow.app.ui.data.ImportViewModel
 import com.paisaflow.app.ui.home.HomeScreen
 import com.paisaflow.app.ui.home.HomeViewModel
 import com.paisaflow.app.ui.insights.InsightsScreen
@@ -67,6 +65,7 @@ import com.paisaflow.app.ui.navigation.AccountsKey
 import com.paisaflow.app.ui.navigation.BottomSheetSceneStrategy
 import com.paisaflow.app.ui.navigation.CategoriesKey
 import com.paisaflow.app.ui.navigation.CategoryEditorKey
+import com.paisaflow.app.ui.navigation.CsvImportKey
 import com.paisaflow.app.ui.navigation.TopLevelDestination
 import com.paisaflow.app.ui.navigation.TransactionDetailsKey
 import com.paisaflow.app.ui.navigation.TransactionEditorKey
@@ -80,6 +79,7 @@ import com.paisaflow.app.ui.transactions.TransactionDetailsScreen
 import com.paisaflow.app.ui.transactions.TransactionDetailsViewModel
 import com.paisaflow.app.ui.transactions.TransactionEditorScreen
 import com.paisaflow.app.ui.transactions.TransactionEditorViewModel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -130,15 +130,15 @@ fun PaisaFlowApp(
         bottomBar = {
             if (current is TopLevelDestination) {
                 val background = MaterialTheme.colorScheme.background
-                NavigationBar(
+                ShortNavigationBar(
                     containerColor = if (background == Color.Black) {
                         background
                     } else {
-                        NavigationBarDefaults.containerColor
+                        ShortNavigationBarDefaults.containerColor
                     },
                 ) {
                     TopLevelDestination.entries.forEach { destination ->
-                        NavigationBarItem(
+                        ShortNavigationBarItem(
                             selected = destination == current,
                             onClick = { backStack.switchTopLevel(destination, start) },
                             // The visible label names the item, so the icon is decorative.

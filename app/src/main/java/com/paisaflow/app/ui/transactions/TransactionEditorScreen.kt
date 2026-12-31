@@ -2,7 +2,9 @@ package com.paisaflow.app.ui.transactions
 
 import android.text.format.DateFormat
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,8 +23,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,8 +35,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -56,11 +60,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
@@ -81,13 +88,13 @@ import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.money.AmountError
 import com.paisaflow.app.ui.accounts.accountName
 import com.paisaflow.app.ui.accounts.drawableRes
-import com.paisaflow.app.ui.categories.CategoryTile
 import com.paisaflow.app.ui.categories.drawableRes
 import com.paisaflow.app.ui.components.AmountInputTransformation
 import com.paisaflow.app.ui.components.AmountOutputTransformation
 import com.paisaflow.app.ui.components.ChipRow
 import com.paisaflow.app.ui.components.FormSheet
 import com.paisaflow.app.ui.components.LocalCurrency
+import com.paisaflow.app.ui.components.PrimaryButton
 import com.paisaflow.app.ui.components.ToggleRow
 import com.paisaflow.app.ui.components.rowColors
 import java.time.LocalTime
@@ -230,22 +237,18 @@ fun TransactionEditorScreen(
                     Text(stringResource(R.string.category_delete_confirm))
                 }
             }
-            Button(
+            PrimaryButton(
+                text = stringResource(
+                    when {
+                        isTransfer -> R.string.transaction_save_transfer
+                        isExpense -> R.string.transaction_save_expense
+                        else -> R.string.transaction_save_income
+                    },
+                ),
                 onClick = viewModel::save,
                 enabled = enabled,
-                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-            ) {
-                Text(
-                    stringResource(
-                        when {
-                            isTransfer -> R.string.transaction_save_transfer
-                            isExpense -> R.string.transaction_save_expense
-                            else -> R.string.transaction_save_income
-                        },
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 
@@ -356,7 +359,10 @@ private fun AmountEntry(state: TextFieldState, error: AmountError?, focusAtStart
         else -> 32.sp
     }
     Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.extraLargeIncreased)
+            .padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -471,7 +477,7 @@ private fun CategoryGridSheet(
     onAdd: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(80.dp),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -479,13 +485,34 @@ private fun CategoryGridSheet(
             modifier = Modifier.selectableGroup(),
         ) {
             items(categories, key = { it.id }) { category ->
+                val selected = category.id == selectedId
+                // A tap on the name picks it too. The button alone speaks to screen readers.
                 GridChoice(
                     name = category.name,
-                    modifier = Modifier.selectable(category.id == selectedId, role = Role.RadioButton) {
-                        onSelect(category.id)
+                    modifier = Modifier.pointerInput(category.id, onSelect) {
+                        detectTapGestures { onSelect(category.id) }
                     },
-                    selected = category.id == selectedId,
-                ) { CategoryTile(category.icon, category.color, Modifier.size(52.dp)) }
+                    labelModifier = Modifier.clearAndSetSemantics {},
+                    selected = selected,
+                ) {
+                    FilledIconToggleButton(
+                        checked = selected,
+                        onCheckedChange = { onSelect(category.id) },
+                        shapes = IconButtonDefaults.toggleableShapes(),
+                        colors = IconButtonDefaults.filledIconToggleButtonColors(
+                            containerColor = Color(category.color),
+                            contentColor = Color.White,
+                            checkedContainerColor = Color(category.color),
+                            checkedContentColor = Color.White,
+                        ),
+                        modifier = Modifier.size(64.dp),
+                    ) {
+                        Icon(
+                            painterResource(CategoryIcon.fromKey(category.icon).drawableRes),
+                            contentDescription = category.name,
+                        )
+                    }
+                }
             }
             item {
                 GridChoice(
@@ -494,8 +521,8 @@ private fun CategoryGridSheet(
                 ) {
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.size(52.dp),
+                        shape = CircleShape,
+                        modifier = Modifier.size(64.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(painterResource(R.drawable.ic_add), contentDescription = null)
@@ -511,6 +538,7 @@ private fun CategoryGridSheet(
 private fun GridChoice(
     name: String,
     modifier: Modifier,
+    labelModifier: Modifier = Modifier,
     selected: Boolean = false,
     tile: @Composable () -> Unit,
 ) {
@@ -522,6 +550,7 @@ private fun GridChoice(
         tile()
         Text(
             name,
+            modifier = labelModifier,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = if (selected) FontWeight.Bold else null,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,

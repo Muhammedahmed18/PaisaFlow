@@ -2,17 +2,20 @@ package com.paisaflow.app.ui.accounts
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -38,8 +42,10 @@ import com.paisaflow.app.ui.categories.IconChoice
 import com.paisaflow.app.ui.categories.IconPicker
 import com.paisaflow.app.ui.components.AmountInputTransformation
 import com.paisaflow.app.ui.components.AmountOutputTransformation
+import com.paisaflow.app.ui.components.AppDialog
 import com.paisaflow.app.ui.components.FormSheet
 import com.paisaflow.app.ui.components.LocalCurrency
+import com.paisaflow.app.ui.components.PrimaryButton
 import com.paisaflow.app.ui.components.SwitchListItem
 
 @Composable
@@ -125,42 +131,50 @@ fun AccountEditorScreen(
                 viewModel.color,
                 viewModel::changeIcon,
             )
-            if (viewModel.accountId != null) {
-                TextButton(onClick = { confirmRemove = true }, enabled = !viewModel.isBusy) {
-                    Text(
-                        stringResource(
-                            if (viewModel.isInUse) R.string.account_archive else R.string.account_delete,
-                        ),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
         }
         // Errors from removing or saving, shown where they stay in view.
         if (viewModel.error != null && !viewModel.error.isAboutName) ErrorText(viewModel)
-        Button(
-            onClick = { viewModel.save() },
-            enabled = !viewModel.isBusy && !viewModel.isFinished,
-            modifier = Modifier.padding(vertical = 12.dp).fillMaxWidth().heightIn(min = 56.dp),
+        Row(
+            modifier = Modifier.padding(vertical = 12.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(R.string.save), style = MaterialTheme.typography.titleMedium)
+            if (viewModel.accountId != null) {
+                OutlinedButton(
+                    onClick = { confirmRemove = true },
+                    shapes = ButtonDefaults.shapes(),
+                    enabled = !viewModel.isBusy,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.heightIn(min = 56.dp),
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_delete),
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 8.dp).size(20.dp),
+                    )
+                    Text(
+                        stringResource(
+                            if (viewModel.isInUse) R.string.category_archive_confirm else R.string.category_delete_confirm,
+                        ),
+                    )
+                }
+            }
+            PrimaryButton(
+                text = stringResource(R.string.save),
+                onClick = { viewModel.save() },
+                enabled = !viewModel.isBusy && !viewModel.isFinished,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 
     if (viewModel.confirmBalance) {
-        AlertDialog(
-            onDismissRequest = viewModel::dismissConfirm,
-            title = { Text(stringResource(R.string.account_balance_change_title)) },
-            text = { Text(stringResource(R.string.account_balance_change_text)) },
-            confirmButton = {
-                TextButton(onClick = { viewModel.save(balanceConfirmed = true) }) {
-                    Text(stringResource(R.string.account_balance_change_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = viewModel::dismissConfirm) { Text(stringResource(R.string.cancel)) }
-            },
-        )
+        AppDialog(
+            icon = R.drawable.ic_edit,
+            title = stringResource(R.string.account_balance_change_title),
+            confirm = stringResource(R.string.account_balance_change_confirm),
+            onConfirm = { viewModel.save(balanceConfirmed = true) },
+            onDismiss = viewModel::dismissConfirm,
+        ) { Text(stringResource(R.string.account_balance_change_text)) }
     }
 
     if (confirmRemove) {
@@ -170,35 +184,22 @@ fun AccountEditorScreen(
         } else {
             stringResource(R.string.account_delete_text_opening, formatMoney(viewModel.openingBalancePaisa, currency))
         }
-        AlertDialog(
-            onDismissRequest = { confirmRemove = false },
-            title = {
-                Text(
-                    stringResource(
-                        if (inUse) R.string.category_archive_title else R.string.category_delete_title,
-                        viewModel.savedName,
-                    ),
-                )
+        AppDialog(
+            icon = R.drawable.ic_delete,
+            title = stringResource(
+                if (inUse) R.string.category_archive_title else R.string.category_delete_title,
+                viewModel.savedName,
+            ),
+            confirm = stringResource(
+                if (inUse) R.string.category_archive_confirm else R.string.category_delete_confirm,
+            ),
+            destructive = !inUse,
+            onConfirm = {
+                confirmRemove = false
+                viewModel.remove()
             },
-            text = { Text(if (inUse) stringResource(R.string.account_archive_text) else deleteText) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmRemove = false
-                        viewModel.remove()
-                    },
-                ) {
-                    Text(
-                        stringResource(
-                            if (inUse) R.string.category_archive_confirm else R.string.category_delete_confirm,
-                        ),
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmRemove = false }) { Text(stringResource(R.string.cancel)) }
-            },
-        )
+            onDismiss = { confirmRemove = false },
+        ) { Text(if (inUse) stringResource(R.string.account_archive_text) else deleteText) }
     }
 }
 
@@ -240,7 +241,7 @@ private fun ErrorText(viewModel: AccountEditorViewModel) {
 private fun SectionTitle(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.titleSmallEmphasized,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.semantics { heading() },
     )

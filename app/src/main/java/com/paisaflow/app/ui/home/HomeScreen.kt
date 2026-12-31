@@ -3,7 +3,6 @@ package com.paisaflow.app.ui.home
 import android.text.format.DateFormat
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -32,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -41,7 +41,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,6 +51,7 @@ import com.paisaflow.app.domain.model.LedgerEntry
 import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.model.listKey
 import com.paisaflow.app.domain.money.formatMoney
+import com.paisaflow.app.ui.components.EmptyMessage
 import com.paisaflow.app.ui.components.LocalCurrency
 import com.paisaflow.app.ui.components.MainTopBar
 import com.paisaflow.app.ui.components.isLargeText
@@ -122,7 +122,7 @@ fun HomeScreen(
                     item(key = "recent") {
                         Text(
                             stringResource(R.string.home_recent),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleLargeEmphasized,
                             modifier = Modifier
                                 .padding(top = 16.dp)
                                 .semantics { heading() },
@@ -182,10 +182,10 @@ private fun MonthCards(state: HomeUiState) {
     } else {
         Row(
             modifier = Modifier.padding(top = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            income(Modifier.weight(1f))
-            expenses(Modifier.weight(1f))
+            income(Modifier.weight(1f).clip(RoundedCornerShape(24.dp, 8.dp, 8.dp, 24.dp)))
+            expenses(Modifier.weight(1f).clip(RoundedCornerShape(8.dp, 24.dp, 24.dp, 8.dp)))
         }
     }
 }
@@ -201,7 +201,6 @@ private fun SummaryCard(
     val currency = LocalCurrency.current
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(20.dp),
         modifier = modifier,
     ) {
         Column(
@@ -253,27 +252,9 @@ private fun DayLabel(date: LocalDate, today: LocalDate) {
 
 @Composable
 private fun EmptyState() {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            shape = RoundedCornerShape(36.dp),
-            modifier = Modifier.size(96.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_wallet), contentDescription = null, modifier = Modifier.size(40.dp))
-            }
-        }
-        Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.titleLarge)
-        Text(
-            stringResource(R.string.home_empty_text),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 32.dp),
-        )
-    }
+    EmptyMessage(
+        R.drawable.ic_wallet,
+        stringResource(R.string.home_empty_title),
+        stringResource(R.string.home_empty_text),
+    )
 }

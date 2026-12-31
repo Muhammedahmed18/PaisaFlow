@@ -1,9 +1,6 @@
 package com.paisaflow.app.ui.categories
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -17,19 +14,17 @@ import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -45,9 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -56,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -65,8 +59,10 @@ import com.paisaflow.app.domain.model.CategoryColor
 import com.paisaflow.app.domain.model.CategoryIcon
 import com.paisaflow.app.domain.model.MAX_CATEGORY_NAME_LENGTH
 import com.paisaflow.app.domain.model.TransactionType
+import com.paisaflow.app.ui.components.AppDialog
 import com.paisaflow.app.ui.components.ChipRow
 import com.paisaflow.app.ui.components.FormSheet
+import com.paisaflow.app.ui.components.PrimaryButton
 
 @Composable
 fun CategoryEditorScreen(
@@ -139,6 +135,7 @@ fun CategoryEditorScreen(
             // Beside Save, where the transaction form has it, so that it is never scrolled away.
             if (viewModel.categoryId != null) {
                 OutlinedButton(
+                    shapes = ButtonDefaults.shapes(),
                     onClick = { confirmRemove = true },
                     enabled = !viewModel.isBusy && !viewModel.isFinished,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -160,13 +157,12 @@ fun CategoryEditorScreen(
                     )
                 }
             }
-            Button(
+            PrimaryButton(
+                text = stringResource(R.string.save),
                 onClick = viewModel::save,
                 enabled = !viewModel.isBusy && !viewModel.isFinished,
-                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-            ) {
-                Text(stringResource(R.string.save), style = MaterialTheme.typography.titleMedium)
-            }
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 
@@ -176,45 +172,31 @@ fun CategoryEditorScreen(
 
     if (confirmRemove) {
         val inUse = viewModel.isInUse
-        AlertDialog(
-            onDismissRequest = { confirmRemove = false },
-            title = {
-                Text(
-                    stringResource(
-                        if (inUse) R.string.category_archive_title else R.string.category_delete_title,
-                        viewModel.savedName,
-                    ),
-                )
+        AppDialog(
+            icon = R.drawable.ic_delete,
+            title = stringResource(
+                if (inUse) R.string.category_archive_title else R.string.category_delete_title,
+                viewModel.savedName,
+            ),
+            confirm = stringResource(
+                if (inUse) R.string.category_archive_confirm else R.string.category_delete_confirm,
+            ),
+            destructive = !inUse,
+            onConfirm = {
+                confirmRemove = false
+                viewModel.remove()
             },
-            text = {
-                Text(
-                    stringResource(
-                        if (inUse) R.string.category_archive_text else R.string.category_delete_text,
-                    ) + if (viewModel.hasSubcategories) {
+            onDismiss = { confirmRemove = false },
+        ) {
+            Text(
+                stringResource(if (inUse) R.string.category_archive_text else R.string.category_delete_text) +
+                    if (viewModel.hasSubcategories) {
                         " " + stringResource(R.string.category_remove_subcategories)
                     } else {
                         ""
                     },
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmRemove = false
-                        viewModel.remove()
-                    },
-                ) {
-                    Text(
-                        stringResource(
-                            if (inUse) R.string.category_archive_confirm else R.string.category_delete_confirm,
-                        ),
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmRemove = false }) { Text(stringResource(R.string.cancel)) }
-            },
-        )
+            )
+        }
     }
 }
 
@@ -273,9 +255,12 @@ private fun SubcategoryDialog(onAdd: (String) -> EditorError?, onDismiss: () -> 
         error = onAdd(name)
         if (error == null) onDismiss()
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.category_subcategory_new)) },
+    AppDialog(
+        icon = R.drawable.ic_add,
+        title = stringResource(R.string.category_subcategory_new),
+        confirm = stringResource(R.string.add),
+        onConfirm = ::add,
+        onDismiss = onDismiss,
         text = {
             OutlinedTextField(
                 value = name,
@@ -308,8 +293,6 @@ private fun SubcategoryDialog(onAdd: (String) -> EditorError?, onDismiss: () -> 
             )
             LaunchedEffect(Unit) { focus.requestFocus() }
         },
-        confirmButton = { TextButton(onClick = ::add) { Text(stringResource(R.string.add)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -354,7 +337,7 @@ private fun NameField(viewModel: CategoryEditorViewModel) {
 private fun SectionTitle(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.titleSmallEmphasized,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.semantics { heading() },
     )
@@ -365,18 +348,23 @@ private fun SectionTitle(text: String) {
 internal fun ColorPicker(selected: Int, onSelect: (Int) -> Unit) {
     ChipRow(CategoryColor.entries, selected, { it.argb }, Modifier.selectableGroup()) { color, isSelected ->
         val label = stringResource(color.labelRes)
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(Color(color.argb))
-                .selectable(isSelected, role = Role.RadioButton) { onSelect(color.argb) }
-                .semantics { contentDescription = label },
-            contentAlignment = Alignment.Center,
+        val shade = Color(color.argb)
+        FilledIconToggleButton(
+            checked = isSelected,
+            onCheckedChange = { onSelect(color.argb) },
+            shapes = IconButtonDefaults.toggleableShapes(),
+            colors = IconButtonDefaults.filledIconToggleButtonColors(
+                containerColor = shade,
+                contentColor = Color.White,
+                checkedContainerColor = shade,
+                checkedContentColor = Color.White,
+            ),
+            modifier = Modifier.size(48.dp).semantics {
+                contentDescription = label
+                role = Role.RadioButton
+            },
         ) {
-            if (isSelected) {
-                Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Color.White)
-            }
+            if (isSelected) Icon(painterResource(R.drawable.ic_check), contentDescription = null)
         }
     }
 }
@@ -407,27 +395,22 @@ internal fun IconPicker(choices: List<IconChoice>, selected: String, color: Int,
         items(choices, key = { it.key }) { icon ->
             val label = stringResource(icon.label)
             val isSelected = icon.key == selected
-            Box(
-                modifier = Modifier
-                    .size(ICON_SIZE)
-                    .clip(shape)
-                    .background(
-                        if (isSelected) Color(color) else MaterialTheme.colorScheme.surfaceContainer,
-                    )
-                    .border(
-                        width = if (isSelected) 2.dp else 0.dp,
-                        color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                        shape = shape,
-                    )
-                    .selectable(isSelected, role = Role.RadioButton) { onSelect(icon.key) }
-                    .semantics { contentDescription = label },
-                contentAlignment = Alignment.Center,
+            FilledIconToggleButton(
+                checked = isSelected,
+                onCheckedChange = { onSelect(icon.key) },
+                shapes = IconButtonDefaults.toggleableShapes(),
+                colors = IconButtonDefaults.filledIconToggleButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    checkedContainerColor = Color(color),
+                    checkedContentColor = Color.White,
+                ),
+                modifier = Modifier.size(ICON_SIZE).semantics {
+                    contentDescription = label
+                    role = Role.RadioButton
+                },
             ) {
-                Icon(
-                    painterResource(icon.drawable),
-                    contentDescription = null,
-                    tint = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                )
+                Icon(painterResource(icon.drawable), contentDescription = null)
             }
         }
     }

@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -73,7 +74,7 @@ internal fun Balances(state: HomeUiState, onOpenAccount: (Long) -> Unit) {
             title = stringResource(R.string.home_available),
             paisa = state.balancePaisa,
             accounts = available,
-            largest = 44.sp,
+            largest = 52.sp,
             color = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             onOpen = { shown = AccountGroup.AVAILABLE },
@@ -122,7 +123,7 @@ private fun GroupCard(
         enabled = accounts.isNotEmpty(),
         color = color,
         contentColor = contentColor,
-        shape = RoundedCornerShape(32.dp),
+        shape = MaterialTheme.shapes.extraLargeIncreased,
         modifier = Modifier.fillMaxWidth().semantics {
             if (accounts.isNotEmpty()) onClick(label = showAccounts, action = null)
         },
@@ -131,7 +132,7 @@ private fun GroupCard(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.labelLarge)
+            Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
             LargeAmount(paisa, largest)
             if (note != null) Text(note, style = MaterialTheme.typography.bodySmall)
             if (accounts.isNotEmpty()) AccountIcons(accounts)
@@ -149,7 +150,7 @@ private fun AccountIcons(accounts: List<AccountBalance>) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        accounts.take(ICONS_SHOWN).forEach { AccountTile(it.account, Modifier.size(36.dp)) }
+        accounts.take(ICONS_SHOWN).forEach { AccountTile(it.account, Modifier.size(40.dp).clip(CircleShape)) }
         if (accounts.size > ICONS_SHOWN) {
             Text("+${accounts.size - ICONS_SHOWN}", style = MaterialTheme.typography.labelLarge)
         }
@@ -174,7 +175,7 @@ private fun AccountsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(
             modifier = Modifier
@@ -182,13 +183,16 @@ private fun AccountsSheet(
                 .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         ) {
-            Column(modifier = Modifier.padding(start = 8.dp, bottom = 16.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
                     modifier = Modifier.semantics { heading() },
                 )
-                BalanceText(paisa, MaterialTheme.typography.headlineMedium)
+                BalanceText(paisa, MaterialTheme.typography.displaySmallEmphasized.copy(fontWeight = FontWeight.Bold))
                 if (note != null) {
                     Text(
                         note,
@@ -239,6 +243,7 @@ private fun LargeAmount(paisa: Long, largest: TextUnit) {
     Text(
         text,
         color = if (paisa < 0) MaterialTheme.colorScheme.error else Color.Unspecified,
+        style = MaterialTheme.typography.displayMediumEmphasized,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         softWrap = false,

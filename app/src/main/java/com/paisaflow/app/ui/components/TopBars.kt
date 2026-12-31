@@ -1,7 +1,8 @@
 package com.paisaflow.app.ui.components
 
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -34,7 +35,7 @@ fun BackTopBar(title: String, onBack: () -> Unit) {
     TopAppBar(
         title = { Text(title, modifier = Modifier.semantics { heading() }) },
         navigationIcon = {
-            IconButton(onClick = onBack) {
+            FilledTonalIconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
                 Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
             }
         },

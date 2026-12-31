@@ -3,11 +3,11 @@ package com.paisaflow.app.ui.insights
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,15 +16,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -35,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -58,8 +56,11 @@ import com.paisaflow.app.domain.calculation.percentOf
 import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.money.formatMoney
 import com.paisaflow.app.domain.period.DateRange
+import com.paisaflow.app.ui.components.EmptyMessage
 import com.paisaflow.app.ui.components.LocalCurrency
 import com.paisaflow.app.ui.components.MainTopBar
+import com.paisaflow.app.ui.components.PrimaryButton
+import com.paisaflow.app.ui.components.SectionCard
 import com.paisaflow.app.ui.components.ToggleRow
 import com.paisaflow.app.ui.transactions.DateRangeDialog
 import com.paisaflow.app.ui.transactions.amountColor
@@ -207,19 +208,14 @@ private val InsightsPeriod.label: Int
 
 @Composable
 private fun Card(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    SectionCard(modifier = Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
                 title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLargeEmphasized,
                 modifier = Modifier.semantics { heading() },
             )
             content()
@@ -304,7 +300,8 @@ private fun CategoryCard(state: InsightsUiState) {
             val split = share.parts.isNotEmpty()
             val toggle = stringResource(if (open) R.string.insights_hide_split else R.string.insights_show_split)
             AmountBar(
-                label = if (split) share.category.name + if (open) "  ▴" else "  ▾" else share.category.name,
+                label = share.category.name,
+                expanded = if (split) open else null,
                 paisa = share.paisa,
                 of = spent,
                 color = MaterialTheme.colorScheme.primary,
@@ -358,6 +355,8 @@ private fun AmountBar(
     color: Color,
     height: Dp,
     modifier: Modifier = Modifier,
+    /** Null when there is nothing to open. */
+    expanded: Boolean? = null,
 ) {
     val currency = LocalCurrency.current
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -366,7 +365,16 @@ private fun AmountBar(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 8.dp))
+                if (expanded != null) {
+                    Icon(
+                        painterResource(R.drawable.ic_arrow_drop_down),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp).rotate(if (expanded) 180f else 0f),
+                    )
+                }
+            }
             Text(formatMoney(paisa, currency), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         }
         LinearProgressIndicator(
@@ -384,32 +392,11 @@ private fun AmountBar(
 
 @Composable
 private fun EmptyState(isLedgerEmpty: Boolean, onAdd: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    EmptyMessage(
+        R.drawable.ic_insights,
+        stringResource(R.string.insights_empty_title),
+        stringResource(if (isLedgerEmpty) R.string.insights_empty_ledger else R.string.insights_empty_period),
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            shape = RoundedCornerShape(36.dp),
-            modifier = Modifier.size(96.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_insights), contentDescription = null, modifier = Modifier.size(40.dp))
-            }
-        }
-        Text(stringResource(R.string.insights_empty_title), style = MaterialTheme.typography.titleLarge)
-        Text(
-            stringResource(
-                if (isLedgerEmpty) R.string.insights_empty_ledger else R.string.insights_empty_period,
-            ),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 32.dp),
-        )
-        Button(onClick = onAdd, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.transaction_add))
-        }
+        PrimaryButton(stringResource(R.string.transaction_add), onAdd)
     }
 }

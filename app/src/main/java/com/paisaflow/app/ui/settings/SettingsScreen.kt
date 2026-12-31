@@ -3,20 +3,18 @@ package com.paisaflow.app.ui.settings
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -46,7 +44,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -54,8 +51,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.paisaflow.app.R
 import com.paisaflow.app.domain.model.Currency
 import com.paisaflow.app.domain.model.ThemePreference
+import com.paisaflow.app.ui.components.LeadingIcon
 import com.paisaflow.app.ui.components.LocalCurrency
 import com.paisaflow.app.ui.components.MainTopBar
+import com.paisaflow.app.ui.components.SectionHeading
 import com.paisaflow.app.ui.components.SwitchListItem
 import com.paisaflow.app.ui.components.ToggleRow
 import com.paisaflow.app.ui.components.labelRes
@@ -90,8 +89,8 @@ fun SettingsScreen(
         ) {
             SectionTitle(R.string.settings_money)
             SettingsGroup {
-                SettingsEntry(R.string.accounts_title, stringResource(R.string.accounts_summary), 0, 3, onOpenAccounts)
-                SettingsEntry(R.string.categories_title, stringResource(R.string.categories_summary), 1, 3, onOpenCategories)
+                SettingsEntry(R.string.accounts_title, stringResource(R.string.accounts_summary), R.drawable.ic_wallet, 0, 3, onOpenAccounts)
+                SettingsEntry(R.string.categories_title, stringResource(R.string.categories_summary), R.drawable.ic_category_shopping, 1, 3, onOpenCategories)
                 CurrencySetting(viewModel, index = 2, count = 3)
             }
 
@@ -124,22 +123,17 @@ private fun CsvSettings(viewModel: ExportViewModel, onImport: (String) -> Unit, 
             viewModel.messageShown()
         }
     }
-    SettingsEntry(R.string.csv_export_title, stringResource(R.string.csv_export_summary), 0, 2) {
+    SettingsEntry(R.string.csv_export_title, stringResource(R.string.csv_export_summary), R.drawable.ic_arrow_upward, 0, 2) {
         create.launch("paisaflow-${LocalDate.now()}.csv")
     }
-    SettingsEntry(R.string.csv_import_title, stringResource(R.string.csv_import_summary), 1, 2) {
+    SettingsEntry(R.string.csv_import_title, stringResource(R.string.csv_import_summary), R.drawable.ic_arrow_downward, 1, 2) {
         open.launch(arrayOf("*/*"))
     }
 }
 
 @Composable
 private fun SectionTitle(@StringRes title: Int) {
-    Text(
-        text = stringResource(title),
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 4.dp).semantics { heading() },
-    )
+    SectionHeading(stringResource(title), Modifier.padding(top = 4.dp))
 }
 
 /** Rows that belong together, drawn as one segmented list. */
@@ -154,7 +148,7 @@ private fun CurrencySetting(viewModel: SettingsViewModel, index: Int, count: Int
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     var choosing by rememberSaveable { mutableStateOf(false) }
     val chosen = settings?.currency ?: LocalCurrency.current
-    SettingsEntry(R.string.currency_title, stringResource(chosen.labelRes), index, count) { choosing = true }
+    SettingsEntry(R.string.currency_title, stringResource(chosen.labelRes), R.drawable.ic_category_money, index, count) { choosing = true }
 
     if (choosing) {
         AlertDialog(
@@ -163,20 +157,18 @@ private fun CurrencySetting(viewModel: SettingsViewModel, index: Int, count: Int
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
                     Text(stringResource(R.string.currency_help), modifier = Modifier.padding(bottom = 8.dp))
-                    Currency.entries.forEach { option ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .selectable(selected = option == chosen, role = Role.RadioButton) {
+                    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                        Currency.entries.forEachIndexed { row, option ->
+                            SegmentedListItem(
+                                selected = option == chosen,
+                                onClick = {
                                     viewModel.changeCurrency(option)
                                     choosing = false
-                                }
-                                .heightIn(min = 48.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            RadioButton(selected = option == chosen, onClick = null)
-                            Text(stringResource(option.labelRes), style = MaterialTheme.typography.bodyLarge)
+                                },
+                                shapes = ListItemDefaults.segmentedShapes(row, Currency.entries.size),
+                                leadingContent = { RadioButton(selected = option == chosen, onClick = null) },
+                                modifier = Modifier.semantics { role = Role.RadioButton },
+                            ) { Text(stringResource(option.labelRes)) }
                         }
                     }
                 }
@@ -299,13 +291,21 @@ private fun AboutItem(@StringRes title: Int, value: String, index: Int) {
 }
 
 @Composable
-private fun SettingsEntry(@StringRes title: Int, summary: String, index: Int, count: Int, onClick: () -> Unit) {
+private fun SettingsEntry(
+    @StringRes title: Int,
+    summary: String,
+    @DrawableRes icon: Int,
+    index: Int,
+    count: Int,
+    onClick: () -> Unit,
+) {
     SegmentedListItem(
         onClick = onClick,
         shapes = ListItemDefaults.segmentedShapes(index, count),
         colors = rowColors(),
         modifier = Modifier.heightIn(min = 72.dp),
         verticalAlignment = Alignment.CenterVertically,
+        leadingContent = { LeadingIcon(icon) },
         supportingContent = { Text(summary) },
     ) {
         Text(stringResource(title), style = MaterialTheme.typography.titleMedium)

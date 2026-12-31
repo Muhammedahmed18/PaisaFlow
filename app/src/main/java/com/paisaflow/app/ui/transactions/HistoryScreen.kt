@@ -9,13 +9,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -23,12 +26,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,11 +45,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -56,6 +65,7 @@ import com.paisaflow.app.domain.model.categoryPath
 import com.paisaflow.app.domain.model.listKey
 import com.paisaflow.app.ui.accounts.accountName
 import com.paisaflow.app.ui.components.MainTopBar
+import com.paisaflow.app.ui.components.ToggleRow
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -183,8 +193,14 @@ private fun rangeText(choices: HistoryChoices): String {
 
 @Composable
 private fun SearchField(query: String, onChange: (String) -> Unit) {
-    OutlinedTextField(
+    TextField(
         value = query,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+        ),
         onValueChange = onChange,
         placeholder = { Text(stringResource(R.string.history_search)) },
         leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
@@ -207,26 +223,31 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
 @Composable
 private fun Filters(state: HistoryUiState, viewModel: HistoryViewModel, onCustomDates: () -> Unit) {
     val choices = state.choices
+    val types = buildList {
+        add(Triple(choices.type == null && !choices.transfersOnly, R.string.history_all) { viewModel.chooseType(null) })
+        add(Triple(choices.type == TransactionType.EXPENSE && !choices.transfersOnly, R.string.type_expense) { viewModel.chooseType(TransactionType.EXPENSE) })
+        add(Triple(choices.type == TransactionType.INCOME && !choices.transfersOnly, R.string.type_income) { viewModel.chooseType(TransactionType.INCOME) })
+        if (state.accounts.size > 1 || choices.transfersOnly) {
+            add(Triple(choices.transfersOnly, R.string.type_transfer) { viewModel.chooseTransfers() })
+        }
+    }
+    ToggleRow { button ->
+        types.forEachIndexed { index, (selected, label, choose) ->
+            ToggleButton(
+                checked = selected,
+                onCheckedChange = { choose() },
+                shapes = when (index) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    types.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+                contentPadding = PaddingValues(horizontal = 4.dp),
+                modifier = button.heightIn(min = 48.dp).semantics { role = Role.RadioButton },
+            ) { Text(stringResource(label), maxLines = 1) }
+        }
+    }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(
-            null to R.string.history_all,
-            TransactionType.EXPENSE to R.string.type_expense,
-            TransactionType.INCOME to R.string.type_income,
-        ).forEach { (type, label) ->
-            FilterChip(
-                selected = choices.type == type && !choices.transfersOnly,
-                onClick = { viewModel.chooseType(type) },
-                label = { Text(stringResource(label)) },
-            )
-        }
         val severalAccounts = state.accounts.size > 1
-        if (severalAccounts || choices.transfersOnly) {
-            FilterChip(
-                selected = choices.transfersOnly,
-                onClick = viewModel::chooseTransfers,
-                label = { Text(stringResource(R.string.type_transfer)) },
-            )
-        }
         if (severalAccounts || choices.accountId != null) {
             val account = state.accounts[choices.accountId]
             MenuChip(
@@ -303,8 +324,10 @@ private fun MenuChip(label: String, selected: Boolean, items: @Composable (close
             label = { Text(label) },
             trailingIcon = { Icon(painterResource(R.drawable.ic_arrow_drop_down), contentDescription = null) },
         )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            items { open = false }
+        DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuGroup(shapes = MenuDefaults.groupShapes()) {
+                items { open = false }
+            }
         }
     }
 }
@@ -312,6 +335,7 @@ private fun MenuChip(label: String, selected: Boolean, items: @Composable (close
 @Composable
 private fun MenuItem(text: String, close: () -> Unit, action: () -> Unit) {
     DropdownMenuItem(
+        shape = MaterialTheme.shapes.medium,
         text = { Text(text) },
         onClick = {
             close()
@@ -329,8 +353,8 @@ private fun DayHeading(date: LocalDate, today: LocalDate) {
             today.minusDays(1) -> stringResource(R.string.history_yesterday, text)
             else -> text
         },
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.titleSmallEmphasized,
+        color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = 16.dp, bottom = 8.dp).semantics { heading() },
     )
 }

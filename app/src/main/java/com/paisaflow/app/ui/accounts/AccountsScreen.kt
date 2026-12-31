@@ -4,19 +4,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -29,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.paisaflow.app.R
 import com.paisaflow.app.ui.components.BackTopBar
+import com.paisaflow.app.ui.components.PrimaryButton
 
 @Composable
 fun AccountsScreen(
@@ -66,7 +65,8 @@ fun AccountsScreen(
                                 AccountRow(item, ListItemDefaults.segmentedShapes(index, state.archived.size)) {
                                     val label =
                                         stringResource(R.string.category_restore_named, item.account.name)
-                                    TextButton(
+                                    FilledTonalButton(
+                                        shapes = ButtonDefaults.shapes(),
                                         onClick = { viewModel.restore(item.account.id) },
                                         modifier = Modifier.semantics { contentDescription = label },
                                     ) {
@@ -79,15 +79,11 @@ fun AccountsScreen(
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
             }
-            Button(
+            PrimaryButton(
+                text = stringResource(R.string.account_new),
                 onClick = onNew,
-                modifier = Modifier
-                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp),
-            ) {
-                Text(stringResource(R.string.account_new), style = MaterialTheme.typography.titleMedium)
-            }
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp).fillMaxWidth(),
+            )
         }
     }
 }

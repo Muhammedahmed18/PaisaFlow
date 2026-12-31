@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -41,6 +41,7 @@ import com.paisaflow.app.ui.accounts.accountName
 import com.paisaflow.app.ui.categories.CategoryTile
 import com.paisaflow.app.ui.components.BackTopBar
 import com.paisaflow.app.ui.components.LocalCurrency
+import com.paisaflow.app.ui.components.PrimaryButton
 import com.paisaflow.app.ui.components.rowColors
 
 @Composable
@@ -87,15 +88,21 @@ fun TransactionDetailsContent(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = MaterialTheme.shapes.extraLargeIncreased,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (isTransfer) {
-                    TransferTile(Modifier.padding(top = 8.dp))
+                    TransferTile(Modifier.padding(top = 24.dp))
                 } else {
-                    category?.let { CategoryTile(it.icon, it.color, Modifier.padding(top = 8.dp)) }
+                    category?.let { CategoryTile(it.icon, it.color, Modifier.padding(top = 24.dp)) }
                 }
                 Text(
                     text = transaction?.let { formatSignedMoney(it.amountPaisa, it.type, currency) }
                         ?: formatMoney(entry.amountPaisa, currency),
-                    style = MaterialTheme.typography.displaySmall,
+                    style = MaterialTheme.typography.displayMediumEmphasized,
                     fontWeight = FontWeight.Bold,
                     color = transaction?.let { amountColor(it.type) } ?: MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
@@ -109,8 +116,10 @@ fun TransactionDetailsContent(
                         },
                     ),
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(bottom = 16.dp),
+                    modifier = Modifier.padding(bottom = 24.dp),
                 )
+                    }
+                }
                 val categoryName = category?.let {
                     val path = categoryPath(it, shown.categories)
                     if (it.isArchived) stringResource(R.string.category_archived_named, path) else path
@@ -146,17 +155,14 @@ fun TransactionDetailsContent(
                 }
             }
             if (deleteFailed) Problem(stringResource(R.string.category_error_save))
-            Button(
+            PrimaryButton(
+                text = stringResource(R.string.transaction_edit_action),
                 onClick = onEdit,
-                modifier = Modifier
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp)
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp),
-            ) {
-                Text(stringResource(R.string.transaction_edit_action), style = MaterialTheme.typography.titleMedium)
-            }
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).fillMaxWidth(),
+            )
             TextButton(
                 onClick = { confirmDelete = true },
+                shapes = ButtonDefaults.shapes(),
                 modifier = Modifier
                     .padding(horizontal = 16.dp, vertical = 4.dp)
                     .fillMaxWidth()

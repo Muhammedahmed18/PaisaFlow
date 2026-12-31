@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -31,13 +31,14 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.paisaflow.app.R
-import com.paisaflow.app.data.repository.ImportSummary
 import com.paisaflow.app.domain.csv.CsvFileError
 import com.paisaflow.app.domain.csv.CsvRowError
 import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.money.formatBalance
 import com.paisaflow.app.ui.components.BackTopBar
 import com.paisaflow.app.ui.components.LocalCurrency
+import com.paisaflow.app.ui.components.PrimaryButton
+import com.paisaflow.app.ui.components.SectionCard
 
 /** How many names or bad rows are listed before the rest are only counted. */
 internal const val SHOWN = 50
@@ -59,10 +60,10 @@ fun ImportScreen(
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 when (state) {
                     ImportState.Reading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                        CircularProgressIndicator()
+                        CircularWavyProgressIndicator(Modifier.size(64.dp))
                     }
-                    is ImportState.Failed -> Message(fileError(state.error))
-                    ImportState.Broken -> Message(stringResource(R.string.csv_import_failed))
+                    is ImportState.Failed -> Problem(fileError(state.error))
+                    ImportState.Broken -> Problem(stringResource(R.string.csv_import_failed))
                     is ImportState.Columns -> Columns(state, viewModel)
                     is ImportState.Preview ->
                         if (state.summary.badRows.isEmpty() || state.skipBadRows) {
@@ -80,6 +81,16 @@ fun ImportScreen(
 @Composable
 internal fun Message(text: String) {
     Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 16.dp))
+}
+
+@Composable
+private fun Problem(text: String) {
+    SectionCard(
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+        color = MaterialTheme.colorScheme.errorContainer,
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(20.dp))
+    }
 }
 
 @Composable
@@ -135,17 +146,16 @@ private fun ColumnScope.BadRows(state: ImportState.Preview, viewModel: ImportVie
         }
     }
     if (state.mapped) ChangeColumns(viewModel)
-    Button(
+    PrimaryButton(
+        text = pluralStringResource(R.plurals.csv_skip_rows, rows.size, rows.size),
         onClick = { viewModel.changeSkipBadRows(true) },
-        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 56.dp),
-    ) {
-        Text(pluralStringResource(R.plurals.csv_skip_rows, rows.size, rows.size))
-    }
+        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+    )
 }
 
 @Composable
 private fun ChangeColumns(viewModel: ImportViewModel) {
-    TextButton(onClick = viewModel::editColumns, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+    TextButton(onClick = viewModel::editColumns, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Text(stringResource(R.string.csv_change_columns))
     }
 }
@@ -248,37 +258,30 @@ private fun ColumnScope.Preview(state: ImportState.Preview, viewModel: ImportVie
         }
     }
     if (state.mapped) ChangeColumns(viewModel)
-    Button(
+    PrimaryButton(
+        text = stringResource(
+            when {
+                state.saving -> R.string.csv_importing
+                summary.hasChanges -> R.string.csv_import_confirm
+                else -> R.string.csv_nothing_new
+            },
+        ),
         onClick = viewModel::confirm,
         enabled = summary.hasChanges && !state.saving,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 56.dp),
-    ) {
-        Text(
-            stringResource(
-                when {
-                    state.saving -> R.string.csv_importing
-                    summary.hasChanges -> R.string.csv_import_confirm
-                    else -> R.string.csv_nothing_new
-                },
-            ),
-        )
-    }
+        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+    )
 }
 
 @Composable
 internal fun ImportCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    SectionCard(modifier = Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
                 title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMediumEmphasized,
                 modifier = Modifier.semantics { heading() },
             )
             content()

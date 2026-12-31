@@ -18,10 +18,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
@@ -30,7 +32,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,6 +64,7 @@ import com.paisaflow.app.domain.model.TransactionType
 import com.paisaflow.app.domain.money.formatMoney
 import com.paisaflow.app.ui.components.BackTopBar
 import com.paisaflow.app.ui.components.LocalCurrency
+import com.paisaflow.app.ui.components.PrimaryButton
 import com.paisaflow.app.ui.components.ToggleRow
 import com.paisaflow.app.ui.components.rowColors
 import java.time.format.DateTimeFormatter
@@ -119,7 +121,7 @@ fun CategoriesContent(
                     state.month?.let { DateTimeFormatter.ofPattern("MMMM yyyy").format(it) }.orEmpty(),
                     style = MaterialTheme.typography.titleSmall,
                 )
-                TextButton(onClick = { editing = !editing }) {
+                FilledTonalButton(onClick = { editing = !editing }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(if (editing) R.string.categories_done else R.string.categories_reorder))
                 }
             }
@@ -189,7 +191,7 @@ fun CategoriesContent(
                                 }.semantics { customActions = actions },
                             ) {
                                 val label = stringResource(R.string.category_edit, category.name)
-                                IconButton(onClick = { onEdit(category) }) {
+                                FilledTonalIconButton(onClick = { onEdit(category) }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(painterResource(R.drawable.ic_edit), label)
                                 }
                             }
@@ -199,7 +201,7 @@ fun CategoriesContent(
                             item {
                                 Text(
                                     text = stringResource(R.string.categories_archived),
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = MaterialTheme.typography.titleSmallEmphasized,
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(vertical = 8.dp).semantics { heading() },
                                 )
@@ -207,7 +209,8 @@ fun CategoriesContent(
                             itemsIndexed(state.archived, key = { _, it -> it.id }) { index, category ->
                                 CategoryRow(category, ListItemDefaults.segmentedShapes(index, state.archived.size)) {
                                     val label = stringResource(R.string.category_restore_named, category.name)
-                                    TextButton(
+                                    FilledTonalButton(
+                                        shapes = ButtonDefaults.shapes(),
                                         onClick = { onRestore(category.id) },
                                         modifier = Modifier.semantics { contentDescription = label },
                                     ) {
@@ -220,15 +223,11 @@ fun CategoriesContent(
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
             }
-            if (editing) Button(
+            if (editing) PrimaryButton(
+                text = stringResource(R.string.category_new),
                 onClick = { onNew(state.type) },
-                modifier = Modifier
-                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp),
-            ) {
-                Text(stringResource(R.string.category_new), style = MaterialTheme.typography.titleMedium)
-            }
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp).fillMaxWidth(),
+            )
         }
     }
 }

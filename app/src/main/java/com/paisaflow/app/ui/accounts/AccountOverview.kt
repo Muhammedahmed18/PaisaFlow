@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.paisaflow.app.R
 import com.paisaflow.app.domain.calculation.percentOf
@@ -70,13 +70,13 @@ private fun MoneySplitCard(state: AccountsUiState, held: Long) {
     Surface(
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        shape = RoundedCornerShape(28.dp),
+        shape = MaterialTheme.shapes.extraLargeIncreased,
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
     ) {
         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
                 Text(stringResource(R.string.accounts_available), style = MaterialTheme.typography.labelLarge)
-                BalanceText(state.totalPaisa, MaterialTheme.typography.headlineLarge)
+                BalanceText(state.totalPaisa, MaterialTheme.typography.displayMediumEmphasized.copy(fontWeight = FontWeight.Bold))
             }
             SplitBar(state.active.filter { it.balancePaisa > 0 }, held)
             FlowRow(
@@ -126,7 +126,7 @@ private fun GroupHeader(title: String, totalPaisa: Long) {
     ) {
         Text(
             title,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleSmallEmphasized,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.semantics { heading() },
         )

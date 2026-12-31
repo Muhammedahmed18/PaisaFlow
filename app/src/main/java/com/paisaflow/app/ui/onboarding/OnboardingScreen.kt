@@ -5,7 +5,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -38,20 +37,22 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.ProgressIndicatorDefaults
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,6 +77,7 @@ import com.paisaflow.app.R
 import com.paisaflow.app.domain.model.Currency
 import com.paisaflow.app.ui.accounts.AccountsUiState
 import com.paisaflow.app.ui.accounts.accountOverview
+import com.paisaflow.app.ui.components.PrimaryButton
 import com.paisaflow.app.ui.components.labelRes
 import kotlinx.coroutines.delay
 
@@ -142,31 +144,24 @@ fun OnboardingScreen(
                         modifier = Modifier.padding(horizontal = 24.dp),
                     )
                 }
-                Button(
+                PrimaryButton(
+                    text = stringResource(
+                        when (step) {
+                            OnboardingStep.WELCOME -> R.string.onboarding_start
+                            OnboardingStep.CURRENCY -> R.string.onboarding_next
+                            OnboardingStep.IMPORT -> if (viewModel.hasImported) {
+                                R.string.onboarding_next
+                            } else {
+                                R.string.onboarding_skip
+                            }
+                            OnboardingStep.ACCOUNTS -> R.string.onboarding_finish
+                        },
+                    ),
                     onClick = viewModel::next,
                     enabled = !viewModel.isBusy &&
                         (step != OnboardingStep.CURRENCY || viewModel.currency != null),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 16.dp)
-                        .heightIn(min = 56.dp),
-                ) {
-                    Text(
-                        stringResource(
-                            when (step) {
-                                OnboardingStep.WELCOME -> R.string.onboarding_start
-                                OnboardingStep.CURRENCY -> R.string.onboarding_next
-                                OnboardingStep.IMPORT -> if (viewModel.hasImported) {
-                                    R.string.onboarding_next
-                                } else {
-                                    R.string.onboarding_skip
-                                }
-                                OnboardingStep.ACCOUNTS -> R.string.onboarding_finish
-                            },
-                        ),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+                )
             }
         }
     }
@@ -200,7 +195,7 @@ private fun TopBar(step: OnboardingStep, onBack: () -> Unit) {
         if (step == OnboardingStep.WELCOME) {
             Spacer(Modifier.size(48.dp))
         } else {
-            IconButton(onClick = onBack) {
+            FilledTonalIconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
                 Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
             }
         }
@@ -214,11 +209,11 @@ private fun TopBar(step: OnboardingStep, onBack: () -> Unit) {
             animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
             label = "progress",
         )
-        LinearProgressIndicator(
+        LinearWavyProgressIndicator(
             progress = { progress },
             modifier = Modifier
                 .weight(1f)
-                .height(8.dp)
+                .height(12.dp)
                 .semantics { contentDescription = description },
         )
     }
@@ -283,7 +278,7 @@ private fun Badge(selected: Boolean = false, content: @Composable () -> Unit) {
 private fun Heading(@StringRes text: Int, vararg args: Any) {
     Text(
         stringResource(text, *args),
-        style = MaterialTheme.typography.headlineMedium,
+        style = MaterialTheme.typography.headlineMediumEmphasized,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().semantics { heading() },
     )
@@ -296,12 +291,11 @@ private fun ColumnScope.CurrencyPage(viewModel: OnboardingViewModel) {
     val currency = viewModel.currency
     if (currency == null) {
         val finding = stringResource(R.string.onboarding_finding)
-        CircularProgressIndicator(
+        CircularWavyProgressIndicator(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .size(96.dp)
                 .semantics { contentDescription = finding },
-            strokeWidth = 8.dp,
         )
         Heading(R.string.onboarding_finding)
         Body(R.string.onboarding_finding_text)
@@ -326,7 +320,7 @@ private fun ColumnScope.CurrencyPage(viewModel: OnboardingViewModel) {
     if (changing) {
         CurrencyChoice(viewModel)
     } else {
-        TextButton(onClick = { changing = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+        FilledTonalButton(onClick = { changing = true }, shapes = ButtonDefaults.shapes(), modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Text(stringResource(R.string.onboarding_change_currency))
         }
     }
@@ -336,45 +330,28 @@ private fun ColumnScope.CurrencyPage(viewModel: OnboardingViewModel) {
 private fun CurrencyChoice(viewModel: OnboardingViewModel) {
     Column(
         modifier = Modifier.selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
-        Currency.entries.forEach { option ->
+        Currency.entries.forEachIndexed { index, option ->
             val selected = option == viewModel.currency
-            val color by animateColorAsState(
-                if (selected) {
-                    MaterialTheme.colorScheme.secondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerLow
-                },
-                label = "currency",
-            )
-            Surface(
+            SegmentedListItem(
                 selected = selected,
                 onClick = { viewModel.changeCurrency(option) },
-                color = color,
-                shape = RoundedCornerShape(if (selected) 28.dp else 16.dp),
-                modifier = Modifier.fillMaxWidth().semantics { role = Role.RadioButton },
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                shapes = ListItemDefaults.segmentedShapes(index, Currency.entries.size),
+                colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.semantics { role = Role.RadioButton },
+                leadingContent = {
                     Badge(selected) {
-                        Text(
-                            option.prefix.trim(),
-                            style = MaterialTheme.typography.titleSmall,
-                            maxLines = 1,
-                        )
+                        Text(option.prefix.trim(), style = MaterialTheme.typography.titleSmall, maxLines = 1)
                     }
-                    Text(
-                        stringResource(option.labelRes),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (selected) Icon(painterResource(R.drawable.ic_check), contentDescription = null)
-                }
-            }
+                },
+                trailingContent = if (selected) {
+                    { Icon(painterResource(R.drawable.ic_check), contentDescription = null) }
+                } else {
+                    null
+                },
+            ) { Text(stringResource(option.labelRes), style = MaterialTheme.typography.titleMedium) }
         }
     }
 }
@@ -383,7 +360,7 @@ private fun CurrencyChoice(viewModel: OnboardingViewModel) {
 private fun ImportPage(imported: Boolean, onChoose: () -> Unit) {
     Heading(R.string.onboarding_import)
     Body(if (imported) R.string.onboarding_imported else R.string.onboarding_import_text)
-    OutlinedCard(onClick = onChoose, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
+    OutlinedCard(onClick = onChoose, shape = MaterialTheme.shapes.extraLargeIncreased, modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -422,6 +399,7 @@ private fun AccountsPage(state: AccountsUiState, onEdit: (Long?) -> Unit) {
             item {
                 OutlinedButton(
                     onClick = { onEdit(null) },
+                    shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 56.dp),
                 ) {
                     Text(stringResource(R.string.account_new), style = MaterialTheme.typography.titleMedium)

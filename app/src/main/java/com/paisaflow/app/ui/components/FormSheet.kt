@@ -6,15 +6,14 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -90,7 +89,7 @@ fun FormSheet(
         },
         sheetState = sheetState,
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         KeyboardBackHandler()
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -99,12 +98,12 @@ fun FormSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = ::requestClose) {
+                FilledTonalIconButton(onClick = ::requestClose, shapes = IconButtonDefaults.shapes()) {
                     Icon(painterResource(R.drawable.ic_close), stringResource(R.string.close))
                 }
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLargeEmphasized,
                     modifier = Modifier.semantics { heading() },
                 )
             }
@@ -113,23 +112,17 @@ fun FormSheet(
     }
 
     if (confirmDiscard) {
-        AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text(stringResource(R.string.discard_title)) },
-            text = { Text(stringResource(R.string.discard_text)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmDiscard = false
-                        leave()
-                    },
-                ) { Text(stringResource(R.string.discard), color = MaterialTheme.colorScheme.error) }
+        AppDialog(
+            icon = R.drawable.ic_delete,
+            title = stringResource(R.string.discard_title),
+            confirm = stringResource(R.string.discard),
+            dismiss = stringResource(R.string.keep_editing),
+            destructive = true,
+            onConfirm = {
+                confirmDiscard = false
+                leave()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) {
-                    Text(stringResource(R.string.keep_editing))
-                }
-            },
-        )
+            onDismiss = { confirmDiscard = false },
+        ) { Text(stringResource(R.string.discard_text)) }
     }
 }
